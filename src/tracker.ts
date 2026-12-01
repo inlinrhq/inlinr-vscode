@@ -12,7 +12,13 @@ import { folderProjectName } from "./folder-project";
 import { resolveGitContext, watchWorkspaceChanges } from "./git";
 import { readPausedUntil } from "./pause";
 import type { Reporter } from "./report";
-import { categoryLabel, fetchToday, formatSeconds } from "./today";
+import {
+  categoryLabel,
+  fetchToday,
+  formatSeconds,
+  updateFrom,
+  updateLine,
+} from "./today";
 
 const HEARTBEAT_THROTTLE_MS = 120_000; // same file → at most 1 beat / 2 min
 const SEND_BUFFER_MS = 30_000; // flush buffered beats to CLI every 30s
@@ -190,15 +196,31 @@ export class Tracker implements vscode.Disposable {
       this.statusBar.command = "inlinr.resume";
       return;
     }
-    const res = await fetchToday("https://inlinr.com", this.out);
+    const version = getPackageVersion();
+    const res = await fetchToday(
+      "https://inlinr.com",
+      this.out,
+      `vscode-inlinr/${version}`,
+    );
     if (!res) {
       this.statusBar.text = "$(clock) inlinr - sign in";
       this.statusBar.tooltip = "Click to connect this device";
       this.statusBar.command = "inlinr.signIn";
       return;
     }
-    this.statusBar.command = "inlinr.dashboard";
-    this.statusBar.text = `$(clock) ${formatSeconds(res.seconds)}`;
+    const update = updateFrom(version, res.latest);
+    // A missed fix loses time or sends too much: the clock gives way to a
+    // warning and a click opens the extension's page, where Update is. A
+    // plain new version only adds a line to the tooltip.
+    const urgent = update !== null && update.fixes.length > 0;
+    this.statusBar.command = urgent
+      ? {
+          title: "Update inlinr",
+          command: "extension.open",
+          arguments: ["inlinr.inlinr-vscode"],
+        }
+      : "inlinr.dashboard";
+    this.statusBar.text = `$(${urgent ? "warning" : "clock"}) ${formatSeconds(res.seconds)}`;
     const top = res.top_projects
       .slice(0, 3)
       .map((p) => `- ${p.name} — ${formatSeconds(p.seconds)}`)
@@ -213,7 +235,10 @@ export class Tracker implements vscode.Disposable {
     ];
     if (top) parts.push(`**Top projects**`, top);
     if (cats) parts.push(`**Activity**`, cats);
-    parts.push(`_Click to open dashboard_`);
+    if (update) parts.push(`**${updateLine(update)}**`);
+    parts.push(
+      urgent ? "_Click to open the extension_" : "_Click to open dashboard_",
+    );
     this.statusBar.tooltip = new vscode.MarkdownString(parts.join("\n\n"));
   }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2
+
+### Added
+
+- **A newer version, in the status bar.** When inlinr.com lists a newer
+  release of the extension, the status bar's tooltip says which, and whether
+  it fixes tracking or privacy. With such a fix, the clock turns into a
+  warning and a click opens the extension's page, where Update is.
+
 ## 0.6.1
 
 ### Fixed

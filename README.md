@@ -25,6 +25,10 @@ The extension tracks your coding activity and sends lightweight heartbeats every
 3. Your browser opens on a one-time approval page. Sign in with GitHub.
 4. You're done. The status bar updates with today's total within ~60 seconds.
 
+When a newer version is out, the status bar's tooltip says so. If it fixes
+tracking or privacy, the clock turns into a warning: click it to open the
+extension's page and update.
+
 The connection is the machine's, not the editor's: Cursor, Windsurf and the
 inlinr plugin for Claude Code on the same machine use it too. If one of them is
 already connected, there is nothing to sign in to. To stop tracking this

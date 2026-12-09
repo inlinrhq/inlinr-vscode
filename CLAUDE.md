@@ -5,10 +5,10 @@
 > prochaine action, et couvre les quatre dépôts (inlinr-web, inlinr-cli, inlinr-vscode,
 > inlinr-claude-code). Mets-le à jour après chaque modification.
 
-> **Règles communes** : attribution, identité git, PR, relecture, qualité,
-> textes, CI et releases, appels au réseau, clés, Linear, fils et remise en
-> question des choix sont dans [docs/regles.md](docs/regles.md). Ce dépôt se
-> suffit : rien à lire ailleurs. Ce fichier gagne en cas d'écart.
+> **Règles communes** : elles viennent avec le kit commun (plugin du compte
+> Claude de Thibault : `socle:rules`, `socle:traps`) ; ce qui est propre à ce
+> dépôt (releases, appels au réseau, clés et relecture) est dans [docs/regles.md](docs/regles.md).
+> Ce fichier gagne en cas d'écart.
 
 VS Code (and Cursor / Windsurf / other forks) extension for inlinr.
 

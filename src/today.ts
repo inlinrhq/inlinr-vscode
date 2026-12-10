@@ -12,11 +12,18 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { OutputChannel } from "vscode";
 
+export type FixReason = "privacy" | "tracking";
+
 export type TodayResponse = {
   seconds: number;
   beats: number;
   top_projects: { name: string; seconds: number }[];
   by_category: { name: string; seconds: number }[];
+  /**
+   * The extension's latest version and the fixes this one lacks, when the
+   * request names the plugin (`?plugin=`). Absent from an older server.
+   */
+  latest?: { version: string; fixes: FixReason[] };
 };
 
 const CATEGORY_DISPLAY: Record<string, string> = {
@@ -34,12 +41,14 @@ export function categoryLabel(value: string): string {
 export async function fetchToday(
   apiUrl: string,
   out: OutputChannel,
+  plugin: string,
 ): Promise<TodayResponse | null> {
   const token = await readDeviceToken();
   if (!token) return null;
 
   try {
-    const res = await fetch(`${apiUrl}/api/v1/me/today`, {
+    const query = new URLSearchParams({ plugin });
+    const res = await fetch(`${apiUrl}/api/v1/me/today?${query}`, {
       headers: { authorization: `Bearer ${token}` },
     });
     if (!res.ok) {
@@ -87,4 +96,45 @@ export function formatSeconds(s: number): string {
   const hours = Math.floor(mins / 60);
   const remMins = mins % 60;
   return remMins === 0 ? `${hours}h` : `${hours}h ${remMins}m`;
+}
+
+/** -1, 0 or 1, numerically per part: 0.10.0 is after 0.9.2. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+export type Update = { version: string; fixes: FixReason[] };
+
+/**
+ * The newer version inlinr.com names, or null when this one is the latest
+ * (or newer: a build not listed yet, a development host).
+ */
+export function updateFrom(
+  current: string,
+  latest: TodayResponse["latest"],
+): Update | null {
+  if (!latest || !/^\d+\.\d+\.\d+$/.test(latest.version)) return null;
+  if (compareVersions(latest.version, current) <= 0) return null;
+  const fixes = Array.isArray(latest.fixes)
+    ? latest.fixes.filter((f) => f === "privacy" || f === "tracking")
+    : [];
+  return { version: latest.version, fixes };
+}
+
+const FIX_TEXT: Record<FixReason, string> = {
+  privacy: "privacy fix",
+  tracking: "tracking fix",
+};
+
+/** The tooltip's line: "inlinr 0.6.2 is out, with a tracking fix." */
+export function updateLine(update: Update): string {
+  const fixes = update.fixes.map((f) => FIX_TEXT[f]);
+  const what = fixes.length === 0 ? "" : `, with a ${fixes.join(" and a ")}`;
+  return `inlinr ${update.version} is out${what}. Update it from Extensions.`;
 }

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Git turned off or missing.** With `git.enabled` off, or no git on the
+  machine, VS Code's git extension answered "Git model not found" and every
+  flush after that failed. The extension now reads the `.git` folder itself
+  in that case, and stops waiting for a git scan after 5 seconds.
+- **Several repositories in one folder.** A workspace folder holding several
+  repositories gave all of them the first one's project for a minute at a
+  time. Each repository now keeps its own.
+
 ## 0.6.2
 
 ### Added

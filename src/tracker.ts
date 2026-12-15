@@ -377,7 +377,7 @@ export class Tracker implements vscode.Disposable {
     const pending = this.buffer;
     this.buffer = [];
 
-    // Resolve git context once per unique workspace folder (cached inside
+    // Resolve git context per document (cached per folder inside
     // resolveGitContext). A folder with no git remote is sent by its name
     // (folder-project.ts), unless the setting says not to.
     const byName = vscode.workspace

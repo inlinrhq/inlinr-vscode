@@ -12,6 +12,7 @@
 // Results are cached per workspace folder for 60 s (git remote rarely changes,
 // and this path is hit once per flush).
 
+import * as path from "node:path";
 import * as vscode from "vscode";
 import { type GitContext, readGitContext } from "./git-fs";
 
@@ -44,6 +45,9 @@ let apiPromise: Promise<GitAPI | null> | null = null;
 // True while the git extension is still scanning: a fallback read then is a
 // stopgap, not kept in the cache.
 let apiPending = false;
+// Set once a flush gave up waiting for the scan.
+let waitedOut = false;
+const TIMED_OUT = Symbol("timed out");
 
 // How long a flush waits for the git extension to finish scanning before it
 // reads the git directory itself. Its state can stay "uninitialized" for
@@ -77,21 +81,32 @@ export async function getGitAPI(): Promise<GitAPI | null> {
     // A failure is not kept: git can be turned on or installed while the
     // editor runs, and a rejected promise kept here failed every flush after.
     apiPending = true;
-    apiPromise = loadGitAPI()
+    waitedOut = false;
+    const load: Promise<GitAPI | null> = loadGitAPI()
       .catch(() => {
-        apiPromise = null;
+        if (apiPromise === load) apiPromise = null;
         return null;
       })
       .finally(() => {
-        apiPending = false;
+        if (apiPromise === load || apiPromise === null) apiPending = false;
       });
+    apiPromise = load;
   }
+  // Waited once already: a scan that outlasts the wait may never end, and
+  // every flush waiting again would eat the 4 s a closing editor gives the
+  // last one.
+  const wait = waitedOut ? 0 : API_WAIT_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), API_WAIT_MS);
+  const timeout = new Promise<typeof TIMED_OUT>((resolve) => {
+    timer = setTimeout(() => resolve(TIMED_OUT), wait);
   });
   try {
-    return await Promise.race([apiPromise, timeout]);
+    const result = await Promise.race([apiPromise, timeout]);
+    if (result === TIMED_OUT) {
+      waitedOut = true;
+      return null;
+    }
+    return result;
   } finally {
     clearTimeout(timer);
   }
@@ -101,6 +116,7 @@ export async function getGitAPI(): Promise<GitAPI | null> {
 export function resetGitAPI() {
   apiPromise = null;
   apiPending = false;
+  waitedOut = false;
 }
 
 export type { GitContext };
@@ -115,7 +131,11 @@ export async function resolveGitContext(
   const folder = vscode.workspace.getWorkspaceFolder(docUri);
   if (!folder) return { remote: null, branch: null };
 
-  const key = folder.uri.toString();
+  // Keyed by the document's folder on disk, not the workspace folder: one
+  // workspace folder can hold several repositories, and a key per workspace
+  // folder gave every one of them the first remote resolved, for a minute.
+  const dir = path.dirname(docUri.fsPath);
+  const key = dir;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return cached.value;
@@ -135,10 +155,9 @@ export async function resolveGitContext(
 
   // Fallback: read the git directory directly. Covers worktrees the git
   // extension hasn't indexed, and repos opened before it finished scanning.
-  const fallback = readGitContext(folder.uri.fsPath);
-  // A folder holding several repositories reads no remote from .git at its
-  // root, where the git extension would have found the inner one: while
-  // that extension is still scanning, ask it again on the next flush.
+  const fallback = readGitContext(dir);
+  // No remote while the git extension still scans may only mean it has not
+  // reached this repository yet: ask it again on the next flush.
   if (apiPending && !fallback.remote) return fallback;
   return rememberAndReturn(key, fallback);
 }

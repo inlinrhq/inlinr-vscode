@@ -118,6 +118,39 @@ describe("getGitAPI", () => {
 });
 
 describe("resolveGitContext", () => {
+  it("gives a repository with no remote the one around it", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "inlinr-nested-"));
+    try {
+      fs.mkdirSync(path.join(root, ".git"), { recursive: true });
+      fs.writeFileSync(
+        path.join(root, ".git", "config"),
+        `[remote "origin"]\n\turl = git@github.com:acme/app.git\n`,
+      );
+      fs.writeFileSync(
+        path.join(root, ".git", "HEAD"),
+        "ref: refs/heads/main\n",
+      );
+      const inner = path.join(root, "fixtures", "repo", ".git");
+      fs.mkdirSync(inner, { recursive: true });
+      fs.writeFileSync(path.join(inner, "config"), "[core]\n");
+      fs.writeFileSync(path.join(inner, "HEAD"), "ref: refs/heads/main\n");
+      vscodeMock.extensions.getExtension.mockReturnValue(
+        gitExtension({ enabled: false }),
+      );
+      vscodeMock.workspace.getWorkspaceFolder.mockReturnValue({
+        uri: { fsPath: root, toString: () => root },
+      });
+      const doc = {
+        fsPath: path.join(root, "fixtures", "repo", "a.ts"),
+      } as never;
+      expect((await resolveGitContext(doc)).remote).toBe(
+        "git@github.com:acme/app.git",
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("gives each repository of one workspace folder its own remote", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "inlinr-multi-"));
     try {

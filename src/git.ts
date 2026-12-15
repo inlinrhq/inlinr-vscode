@@ -9,7 +9,7 @@
 // produced no remote at all, so its beats were dropped or (via an import) ended
 // up as a phantom project named after the worktree folder.
 //
-// Results are cached per workspace folder for 60 s (git remote rarely changes,
+// Results are cached per document folder for 60 s (git remote rarely changes,
 // and this path is hit once per flush).
 
 import * as path from "node:path";
@@ -155,7 +155,14 @@ export async function resolveGitContext(
 
   // Fallback: read the git directory directly. Covers worktrees the git
   // extension hasn't indexed, and repos opened before it finished scanning.
-  const fallback = readGitContext(dir);
+  let fallback = readGitContext(dir);
+  // A repository with no remote inside one that has a remote (a `git init`
+  // scratch or fixture in a clone) counts as the outer one, as it did when
+  // this read started at the workspace folder.
+  if (!fallback.remote && dir !== folder.uri.fsPath) {
+    const outer = readGitContext(folder.uri.fsPath);
+    if (outer.remote) fallback = outer;
+  }
   // No remote while the git extension still scans may only mean it has not
   // reached this repository yet: ask it again on the next flush.
   if (apiPending && !fallback.remote) return fallback;
@@ -163,7 +170,12 @@ export async function resolveGitContext(
 }
 
 function rememberAndReturn(key: string, value: GitContext): GitContext {
-  cache.set(key, { value, fetchedAt: Date.now() });
+  const now = Date.now();
+  // One entry per folder edited: drop the expired ones as new ones come.
+  for (const [k, entry] of cache) {
+    if (now - entry.fetchedAt >= CACHE_TTL_MS) cache.delete(k);
+  }
+  cache.set(key, { value, fetchedAt: now });
   return value;
 }
 

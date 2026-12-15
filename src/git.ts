@@ -41,6 +41,9 @@ type GitExtension = {
 };
 
 let apiPromise: Promise<GitAPI | null> | null = null;
+// True while the git extension is still scanning: a fallback read then is a
+// stopgap, not kept in the cache.
+let apiPending = false;
 
 // How long a flush waits for the git extension to finish scanning before it
 // reads the git directory itself. Its state can stay "uninitialized" for
@@ -54,7 +57,8 @@ async function loadGitAPI(): Promise<GitAPI | null> {
   if (!ext.isActive) await ext.activate();
   // With `git.enabled` off, or no git on the machine, the extension has no
   // model and getAPI throws "Git model not found": the fallback reads .git.
-  if (!ext.exports.enabled) return null;
+  // Thrown, not returned, so the next flush asks again once git is on.
+  if (!ext.exports.enabled) throw new Error("git is off");
   const api = ext.exports.getAPI(1);
   if (api.state === "initialized") return api;
   await new Promise<void>((resolve) => {
@@ -72,10 +76,15 @@ export async function getGitAPI(): Promise<GitAPI | null> {
   if (!apiPromise) {
     // A failure is not kept: git can be turned on or installed while the
     // editor runs, and a rejected promise kept here failed every flush after.
-    apiPromise = loadGitAPI().catch(() => {
-      apiPromise = null;
-      return null;
-    });
+    apiPending = true;
+    apiPromise = loadGitAPI()
+      .catch(() => {
+        apiPromise = null;
+        return null;
+      })
+      .finally(() => {
+        apiPending = false;
+      });
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
@@ -91,6 +100,7 @@ export async function getGitAPI(): Promise<GitAPI | null> {
 /** For tests: forget the git extension's API. */
 export function resetGitAPI() {
   apiPromise = null;
+  apiPending = false;
 }
 
 export type { GitContext };
@@ -125,7 +135,12 @@ export async function resolveGitContext(
 
   // Fallback: read the git directory directly. Covers worktrees the git
   // extension hasn't indexed, and repos opened before it finished scanning.
-  return rememberAndReturn(key, readGitContext(folder.uri.fsPath));
+  const fallback = readGitContext(folder.uri.fsPath);
+  // A folder holding several repositories reads no remote from .git at its
+  // root, where the git extension would have found the inner one: while
+  // that extension is still scanning, ask it again on the next flush.
+  if (apiPending && !fallback.remote) return fallback;
+  return rememberAndReturn(key, fallback);
 }
 
 function rememberAndReturn(key: string, value: GitContext): GitContext {

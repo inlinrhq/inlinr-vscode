@@ -38,6 +38,46 @@ describe("getGitAPI", () => {
     expect(getAPI).not.toHaveBeenCalled();
   });
 
+  it("asks again once git is turned on", async () => {
+    const api = { state: "initialized" };
+    const exports = { enabled: false, getAPI: () => api };
+    vscodeMock.extensions.getExtension.mockReturnValue(gitExtension(exports));
+    expect(await getGitAPI()).toBeNull();
+    exports.enabled = true;
+    expect(await getGitAPI()).toBe(api);
+  });
+
+  it("shares one load between concurrent flushes", async () => {
+    const api = { state: "initialized" };
+    vscodeMock.extensions.getExtension.mockReturnValue(
+      gitExtension({ enabled: true, getAPI: () => api }),
+    );
+    const [a, b] = await Promise.all([getGitAPI(), getGitAPI()]);
+    expect(a).toBe(api);
+    expect(b).toBe(api);
+    expect(vscodeMock.extensions.getExtension).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses a scan that ends after the wait on the next flush", async () => {
+    vi.useFakeTimers();
+    let finish: (state: string) => void = () => {};
+    const api = {
+      state: "uninitialized",
+      onDidChangeState: (cb: (state: string) => void) => {
+        finish = cb;
+        return { dispose() {} };
+      },
+    };
+    vscodeMock.extensions.getExtension.mockReturnValue(
+      gitExtension({ enabled: true, getAPI: () => api }),
+    );
+    const first = getGitAPI();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await first).toBeNull();
+    finish("initialized");
+    expect(await getGitAPI()).toBe(api);
+  });
+
   it("gives null on a throw, and asks again on the next flush", async () => {
     const api = { state: "initialized" };
     const getAPI = vi

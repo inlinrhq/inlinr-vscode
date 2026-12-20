@@ -126,7 +126,7 @@ publish theirs to extensions. Report it as a VS Code baseline; labelling it
 download, a launch that fails (`ENOENT`, an antivirus `EPERM`) and an exit 2
 (`CliExitError`, a flag the CLI does not know: the release-order mistake
 below), for heartbeats and for Sign in (`activate-outcome.ts`: any exit but
-0, 1 and a signal). Exit 1 is left to the CLI, which reports its own
+0, 1, a signal and a Go panic, which the CLI reports itself). Exit 1 is left to the CLI, which reports its own
 failures, `activate` included. No
 network, no report; the same error once a day (`globalState`); home folder
 becomes `~`. Off when `vscode.env.isTelemetryEnabled` is false, and in a

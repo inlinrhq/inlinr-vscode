@@ -11,7 +11,23 @@ describe("activateOutcome", () => {
   });
 
   it("reports exit 2: a flag an older CLI refused", () => {
-    expect(activateOutcome(2)).toEqual({ outcome: "failed", report: true });
+    expect(
+      activateOutcome(2, "flag provided but not defined: -no-open\n"),
+    ).toEqual({ outcome: "failed", report: true });
+  });
+
+  it("leaves a panic to the CLI, which reported it with its stack", () => {
+    expect(activateOutcome(2, "panic: boom\n\ngoroutine 1")).toEqual({
+      outcome: "failed",
+      report: false,
+    });
+  });
+
+  it("reports a Go fatal error, which the CLI cannot recover", () => {
+    expect(activateOutcome(2, "fatal error: out of memory")).toEqual({
+      outcome: "failed",
+      report: true,
+    });
   });
 
   it("reports any other exit, a crash the CLI could not report", () => {

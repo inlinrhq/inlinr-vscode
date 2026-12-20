@@ -44,7 +44,7 @@ export async function runActivate(
   });
   // The CLI could not start (missing binary, blocked by an antivirus): it
   // never ran, so neither it nor anything else reported it, and the person
-  // used to see nothing at all.
+  // used to see nothing at all. Node then fires `close`, never `exit`.
   let startFailed = false;
   child.on("error", (err) => {
     activating = false;
@@ -55,10 +55,12 @@ export async function runActivate(
       "inlinr couldn't start its CLI to sign in. See Output, or run `inlinr: Doctor`.",
     );
   });
-  child.on("exit", (code) => {
+  // `close`, not `exit`: stderr may still be open on `exit`, and the report
+  // carries its first line.
+  child.on("close", (code) => {
     activating = false;
     if (startFailed) return;
-    const { outcome, report: shouldReport } = activateOutcome(code);
+    const { outcome, report: shouldReport } = activateOutcome(code, stderr);
     if (outcome === "connected") {
       vscode.window.showInformationMessage(
         "inlinr is activated for this machine, for every inlinr plugin on it.",

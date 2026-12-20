@@ -5,7 +5,8 @@
 //
 // Only what the CLI cannot report itself: its download, its launch (missing
 // binary, blocked by an antivirus) and an exit 2 (a flag it does not know,
-// the release-order mistake). A CLI that ran and failed reports on its own.
+// the release-order mistake), for heartbeats and for signing in
+// (`activateOutcome`). A CLI that ran and failed reports on its own.
 //
 // Sent: the step, the error message with the home folder replaced by "~"
 // (the server blanks every other path), the extension version, the

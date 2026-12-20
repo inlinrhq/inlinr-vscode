@@ -62,7 +62,7 @@ export async function fetchToday(
   }
 }
 
-async function readDeviceToken(): Promise<string | null> {
+export async function readDeviceToken(): Promise<string | null> {
   const home = process.env.INLINR_HOME || path.join(os.homedir(), ".inlinr");
   const read = (name: string) =>
     fs.readFile(path.join(home, name), "utf8").catch(() => null);

@@ -21,7 +21,7 @@ The extension tracks your coding activity and sends lightweight heartbeats every
 ## Setup
 
 1. Install the extension.
-2. Click **inlinr · sign in** in the status bar — or run **inlinr: Sign in** from the command palette (`Cmd/Ctrl+Shift+P`).
+2. Click **Sign in** on the notification that asks to connect inlinr, or **inlinr - sign in** in the status bar, or run **inlinr: Sign in** from the command palette (`Cmd/Ctrl+Shift+P`). The notification comes back at most once a day until the machine is connected; **Don't ask again** stops it.
 3. Your browser opens on a one-time approval page. Sign in with GitHub.
 4. You're done. The status bar updates with today's total within ~60 seconds.
 

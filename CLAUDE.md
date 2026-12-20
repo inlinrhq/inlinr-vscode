@@ -46,6 +46,7 @@ src/
   temporary.ts      # a folder with no remote in a temp, scratchpad or worktree folder: one `scratch` project (same rule as inlinr-claude-code)
   dependencies.ts   # CLI download + SHA256 verify
   commands.ts       # signIn / signOut / dashboard / doctor handlers
+  connect-prompt.ts # asks an unconnected machine to sign in at startup (once a day at most)
   report.ts         # sends the extension's own failures to Admin → Errors
   release-key.ts    # release signature + SHA256 check of the CLI download
   pause.ts          # the machine's pause, read from config.toml for the status bar

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- **Asked to connect.** On a machine with no inlinr connection, the
+  extension now asks once at startup, with a Sign in button, instead of
+  only showing "inlinr - sign in" in the status bar. Later asks again the
+  next day at the earliest; Don't ask again stops it. A machine already
+  connected by the Claude Code plugin is never asked.
+
 ### Fixed
 
 - **Git turned off or missing.** With `git.enabled` off, or no git on the

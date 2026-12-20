@@ -73,16 +73,33 @@ export async function activate(context: vscode.ExtensionContext) {
     ),
   );
 
-  // Not awaited: the notification stays until it is answered.
-  void maybeAskToConnect({
-    store: context.globalState,
-    connected: async () => (await readDeviceToken()) !== null,
-    enabled: () =>
-      vscode.workspace.getConfiguration("inlinr").get<boolean>("enabled", true),
-    ask: (message, ...choices) =>
-      vscode.window.showInformationMessage(message, ...choices),
-    signIn: () => vscode.commands.executeCommand("inlinr.signIn"),
-  }).catch((err) => output.appendLine(`[connect] ${err}`));
+  // Asked by the focused window only: each open window runs its own copy of
+  // the extension, and several would each show the notification. A window
+  // that starts in the background asks when it first gets the focus, after
+  // reading again whether another window already asked. Not awaited: the
+  // notification stays until it is answered.
+  const askToConnect = () =>
+    maybeAskToConnect({
+      store: context.globalState,
+      connected: async () => (await readDeviceToken()) !== null,
+      enabled: () =>
+        vscode.workspace
+          .getConfiguration("inlinr")
+          .get<boolean>("enabled", true),
+      ask: (message, ...choices) =>
+        vscode.window.showInformationMessage(message, ...choices),
+      signIn: () => vscode.commands.executeCommand("inlinr.signIn"),
+    }).catch((err) => output.appendLine(`[connect] ${err}`));
+  if (vscode.window.state.focused) {
+    void askToConnect();
+  } else {
+    const onFocus = vscode.window.onDidChangeWindowState((state) => {
+      if (!state.focused) return;
+      onFocus.dispose();
+      void askToConnect();
+    });
+    context.subscriptions.push(onFocus);
+  }
 }
 
 // VS Code waits a few seconds for this promise when it closes: long enough

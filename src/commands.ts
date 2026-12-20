@@ -3,12 +3,22 @@ import * as vscode from "vscode";
 import { editorId } from "./editor";
 import { PAUSE_CHOICES } from "./pause";
 
+// One device flow at a time in this window: the status bar and the
+// notification both offer Sign in, and a second click while the browser
+// approval is pending would register a second device.
+let activating = false;
+
 export async function runActivate(
   cli: string,
   out: vscode.OutputChannel,
   onActivated?: () => void | Promise<void>,
 ) {
   out.show(true);
+  if (activating) {
+    out.appendLine("[activate] already waiting for the browser approval.");
+    return;
+  }
+  activating = true;
   out.appendLine("[activate] spawning inlinr activate...");
   const child = spawn(cli, ["activate", "--editor", editorId(), "--no-open"], {
     stdio: "pipe",
@@ -23,7 +33,12 @@ export async function runActivate(
     }
   });
   child.stderr.on("data", (d) => out.append(d.toString()));
+  child.on("error", (err) => {
+    activating = false;
+    out.appendLine(`[activate] ${err}`);
+  });
   child.on("exit", (code) => {
+    activating = false;
     if (code === 0) {
       vscode.window.showInformationMessage(
         "inlinr is activated for this machine, for every inlinr plugin on it.",

@@ -47,8 +47,11 @@ export async function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     vscode.commands.registerCommand("inlinr.signIn", () =>
-      runActivate(cliPath(context), output, () =>
-        tracker?.refreshStatusBarTotal(),
+      runActivate(
+        cliPath(context),
+        output,
+        () => tracker?.refreshStatusBarTotal(),
+        report,
       ),
     ),
     vscode.commands.registerCommand("inlinr.signOut", () =>

@@ -12,6 +12,10 @@
 
 ### Fixed
 
+- **Signing in when the CLI cannot start.** A CLI missing or blocked by an
+  antivirus made Sign in do nothing at all. It now says so, and the failure
+  reaches inlinr's error reports (with VS Code's telemetry on), as does an
+  activation the CLI could not report itself.
 - **Git turned off or missing.** With `git.enabled` off, or no git on the
   machine, VS Code's git extension answered "Git model not found" and every
   flush after that failed. The extension now reads the `.git` folder itself

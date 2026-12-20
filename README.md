@@ -72,8 +72,10 @@ Only these fields are sent to the server, per heartbeat:
 - Total lines in the file, cursor position
 - Timestamp
 
-When the extension cannot download or start its CLI, it tells inlinr once a
-day: the step that failed, the error with your home folder replaced by `~`,
+When the extension cannot download or start its CLI, or when its CLI stops
+in a way it cannot report itself (the exit code and the first line it
+printed), it tells inlinr once a day: the step that failed (sending time or
+signing in), the error with your home folder replaced by `~`,
 the extension version, operating system and editor. No token, no file
 content. Nothing is sent while VS Code's telemetry is off
 (`telemetry.telemetryLevel`).

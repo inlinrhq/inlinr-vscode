@@ -7,9 +7,11 @@ import {
   runActivate,
   runDoctor,
 } from "./commands";
+import { maybeAskToConnect } from "./connect-prompt";
 import { cliPath, ensureCli, scheduleAutoUpgrade } from "./dependencies";
 import { editorId } from "./editor";
 import { createReporter } from "./report";
+import { readDeviceToken } from "./today";
 import { Tracker } from "./tracker";
 
 let tracker: Tracker | undefined;
@@ -70,6 +72,17 @@ export async function activate(context: vscode.ExtensionContext) {
       tracker?.toggleStatusBar(),
     ),
   );
+
+  // Not awaited: the notification stays until it is answered.
+  void maybeAskToConnect({
+    store: context.globalState,
+    connected: async () => (await readDeviceToken()) !== null,
+    enabled: () =>
+      vscode.workspace.getConfiguration("inlinr").get<boolean>("enabled", true),
+    ask: (message, ...choices) =>
+      vscode.window.showInformationMessage(message, ...choices),
+    signIn: () => vscode.commands.executeCommand("inlinr.signIn"),
+  }).catch((err) => output.appendLine(`[connect] ${err}`));
 }
 
 // VS Code waits a few seconds for this promise when it closes: long enough

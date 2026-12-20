@@ -1,7 +1,10 @@
 import { spawn } from "node:child_process";
 import * as vscode from "vscode";
+import { activateOutcome } from "./activate-outcome";
+import { CliExitError } from "./cli";
 import { editorId } from "./editor";
 import { PAUSE_CHOICES } from "./pause";
+import type { Reporter } from "./report";
 
 // One device flow at a time in this window: the status bar and the
 // notification both offer Sign in, and a second click while the browser
@@ -12,6 +15,7 @@ export async function runActivate(
   cli: string,
   out: vscode.OutputChannel,
   onActivated?: () => void | Promise<void>,
+  report?: Reporter,
 ) {
   out.show(true);
   if (activating) {
@@ -32,21 +36,38 @@ export async function runActivate(
       vscode.env.openExternal(vscode.Uri.parse(m[0]));
     }
   });
-  child.stderr.on("data", (d) => out.append(d.toString()));
+  let stderr = "";
+  child.stderr.on("data", (d) => {
+    const text = d.toString();
+    stderr += text;
+    out.append(text);
+  });
+  // The CLI could not start (missing binary, blocked by an antivirus): it
+  // never ran, so neither it nor anything else reported it, and the person
+  // used to see nothing at all.
+  let startFailed = false;
   child.on("error", (err) => {
     activating = false;
+    startFailed = true;
     out.appendLine(`[activate] ${err}`);
+    report?.("activate", err);
+    vscode.window.showErrorMessage(
+      "inlinr couldn't start its CLI to sign in. See Output, or run `inlinr: Doctor`.",
+    );
   });
   child.on("exit", (code) => {
     activating = false;
-    if (code === 0) {
+    if (startFailed) return;
+    const { outcome, report: shouldReport } = activateOutcome(code);
+    if (outcome === "connected") {
       vscode.window.showInformationMessage(
         "inlinr is activated for this machine, for every inlinr plugin on it.",
       );
       void onActivated?.();
-    } else {
+    } else if (outcome === "failed") {
+      if (shouldReport) report?.("activate", new CliExitError(code, stderr));
       vscode.window.showErrorMessage(
-        `inlinr activation failed (exit ${code}).`,
+        `inlinr activation failed (exit ${code}). See Output.`,
       );
     }
   });

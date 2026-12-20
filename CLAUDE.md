@@ -46,6 +46,7 @@ src/
   temporary.ts      # a folder with no remote in a temp, scratchpad or worktree folder: one `scratch` project (same rule as inlinr-claude-code)
   dependencies.ts   # CLI download + SHA256 verify
   commands.ts       # signIn / signOut / dashboard / doctor handlers
+  activate-outcome.ts # what an `inlinr activate` exit means, and whether to report it
   connect-prompt.ts # asks an unconnected machine to sign in at startup (once a day at most)
   report.ts         # sends the extension's own failures to Admin → Errors
   release-key.ts    # release signature + SHA256 check of the CLI download
@@ -124,7 +125,9 @@ publish theirs to extensions. Report it as a VS Code baseline; labelling it
 `POST https://inlinr.com/api/v1/plugin-errors` (Admin → Errors): the CLI
 download, a launch that fails (`ENOENT`, an antivirus `EPERM`) and an exit 2
 (`CliExitError`, a flag the CLI does not know: the release-order mistake
-below). Exit 1 is left to the CLI, which reports its own failures. No
+below), for heartbeats and for Sign in (`activate-outcome.ts`: any exit but
+0, 1 and a signal). Exit 1 is left to the CLI, which reports its own
+failures, `activate` included. No
 network, no report; the same error once a day (`globalState`); home folder
 becomes `~`. Off when `vscode.env.isTelemetryEnabled` is false, and in a
 development host.

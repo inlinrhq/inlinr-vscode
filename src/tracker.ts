@@ -20,22 +20,29 @@ import {
   updateLine,
 } from "./today";
 
-const HEARTBEAT_THROTTLE_MS = 120_000; // same file → at most 1 beat / 2 min
+// Same file and same kind of work → at most 1 beat / 2 min. The CLI's own
+// limit goes by the same two.
+const HEARTBEAT_THROTTLE_MS = 120_000;
 const SEND_BUFFER_MS = 30_000; // flush buffered beats to CLI every 30s
 const STATUS_REFRESH_MS = 60_000; // pull today's total every 60s
 
-type ActivityOpts = {
-  isWrite?: boolean;
-  category?:
-    | "coding"
-    | "debugging"
-    | "building"
-    | "code-reviewing"
-    | "writing-tests";
+type Category = "coding" | "debugging" | "building";
+type ActivityOpts = { isWrite?: boolean; category?: Category };
+
+/** What a beat is about: a document, a notebook, or only a folder. */
+type Target = {
+  uri: vscode.Uri;
+  /** Beat without a file: the editor stands in for it. */
+  noFile?: boolean;
+  languageId?: string;
+  lineCount?: number;
 };
+
+const NOTEBOOK_CELL = "vscode-notebook-cell";
 
 type BufferedBeat = {
   entity: string;
+  type?: "app";
   time: number;
   docUri: vscode.Uri; // resolved to (project_git_remote, branch) at flush time
   language?: string;
@@ -64,7 +71,9 @@ const CLIPBOARD_REFRESH_MS = 2_000;
 const MAX_BUFFERED = 2_000;
 
 export class Tracker implements vscode.Disposable {
-  private lastBeatAt = new Map<string, number>(); // key = entity → ms
+  private lastBeatAt = new Map<string, number>(); // file + category → ms
+  private debugging = new Set<string>(); // ids of the sessions running
+  private building = new Set<vscode.TaskExecution>();
   private buffer: BufferedBeat[] = [];
   private lastFlushAt = 0;
   private flushing: Promise<void> | null = null;
@@ -121,25 +130,39 @@ export class Tracker implements vscode.Disposable {
       vscode.window.onDidOpenTerminal(() => this.onActivityOnActive()),
       vscode.window.onDidChangeActiveTerminal(() => this.onActivityOnActive()),
 
-      // Debug sessions — category "debugging"
-      vscode.debug.onDidStartDebugSession(() =>
-        this.onActivityOnActive({ category: "debugging" }),
-      ),
-      vscode.debug.onDidTerminateDebugSession(() => this.onActivityOnActive()),
-
-      // Build tasks — category "building"
-      vscode.tasks.onDidStartTask(() =>
-        this.onActivityOnActive({ category: "building" }),
-      ),
-
-      // Notebooks (Jupyter)
-      vscode.workspace.onDidChangeNotebookDocument((e) => {
-        const doc = vscode.window.activeTextEditor?.document;
-        if (doc) this.onActivity(doc);
-        else void e; // ignore if we can't attach to a document
+      // A debug session: "debugging" from its start to its end.
+      vscode.debug.onDidStartDebugSession((session) => {
+        this.debugging.add(session.id);
+        this.onActivityOnActive();
       }),
-      vscode.workspace.onDidSaveNotebookDocument(() =>
-        this.onActivityOnActive({ isWrite: true }),
+      vscode.debug.onDidTerminateDebugSession((session) => {
+        this.debugging.delete(session.id);
+        this.onActivityOnActive();
+      }),
+
+      // A build or test task: "building" while it runs. One that never ends
+      // (a watcher, a dev server) only says it started.
+      vscode.tasks.onDidStartTask(({ execution }) => {
+        if (execution.task.group && !execution.task.isBackground)
+          this.building.add(execution);
+        this.onActivityOnActive({ category: "building" });
+      }),
+      vscode.tasks.onDidEndTask(({ execution }) => {
+        this.building.delete(execution);
+        this.onActivityOnActive();
+      }),
+
+      // Notebooks (Jupyter): cells moved, added or run. Typing in one comes
+      // through the text events above, as the cell's own document. New output
+      // alone is the machine's work: a training left overnight is no activity.
+      vscode.workspace.onDidChangeNotebookDocument((e) => {
+        const byHand =
+          e.contentChanges.length > 0 ||
+          e.cellChanges.some((c) => c.executionSummary || c.metadata);
+        if (byHand) this.onActivity({ uri: e.notebook.uri });
+      }),
+      vscode.workspace.onDidSaveNotebookDocument((notebook) =>
+        this.onActivity({ uri: notebook.uri }, { isWrite: true }),
       ),
     );
     watchWorkspaceChanges(this.subs);
@@ -247,11 +270,11 @@ export class Tracker implements vscode.Disposable {
    * counts against the file, to be drained onto the next heartbeat.
    */
   private onDocumentChange(e: vscode.TextDocumentChangeEvent) {
-    if (e.document.uri.scheme !== "file") return;
+    if (!fileOf(e.document.uri)) return;
     if (e.contentChanges.length === 0) return;
     void this.refreshClipboard();
 
-    this.edits.record(e.document.fileName, {
+    this.edits.record(e.document.uri.fsPath, {
       changes: e.contentChanges.map((c) => ({
         insertedText: c.text,
         removedLineCount: c.range.end.line - c.range.start.line,
@@ -289,52 +312,77 @@ export class Tracker implements vscode.Disposable {
 
   /**
    * Shortcut for events that don't carry a document (terminal, debug, tasks,
-   * window focus) — uses the currently active editor's document as the target.
-   * No-ops if there's no active editor.
+   * window focus): the open document, else the open notebook, else the first
+   * workspace folder. Working in the terminal with every file closed counts.
    */
   private onActivityOnActive(opts: ActivityOpts = {}) {
     const doc = vscode.window.activeTextEditor?.document;
-    if (doc) this.onActivity(doc, opts);
+    if (doc && fileOf(doc.uri)) return this.onActivity(doc, opts);
+    const notebook = vscode.window.activeNotebookEditor?.notebook;
+    if (notebook) return this.onActivity({ uri: notebook.uri }, opts);
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) return;
+    // A name inside the folder, since a project is looked up from the folder
+    // a file is in. It is never sent.
+    this.onActivity(
+      { uri: vscode.Uri.joinPath(folder.uri, "workspace"), noFile: true },
+      opts,
+    );
   }
 
-  private onActivity(doc: vscode.TextDocument, opts: ActivityOpts = {}) {
-    if (doc.uri.scheme !== "file") return;
+  private onActivity(target: Target, opts: ActivityOpts = {}) {
+    const uri = fileOf(target.uri);
+    if (!uri) return;
     // Off for this editor only: signing out would stop every inlinr plugin
     // on the machine, since they share one connection.
     if (!vscode.workspace.getConfiguration("inlinr").get("enabled", true))
       return;
 
-    const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
     if (!folder) return;
 
     const isWrite = opts.isWrite ?? false;
-    const entity = doc.fileName;
+    const category: Category =
+      this.debugging.size > 0
+        ? "debugging"
+        : this.building.size > 0
+          ? "building"
+          : (opts.category ?? "coding");
+    const entity = uri.fsPath;
     const now = Date.now();
-    const last = this.lastBeatAt.get(entity) ?? 0;
+    const key = `${category} ${entity}`;
+    const last = this.lastBeatAt.get(key) ?? 0;
     if (!isWrite && now - last < HEARTBEAT_THROTTLE_MS) return;
-    this.lastBeatAt.set(entity, now);
+    this.lastBeatAt.set(key, now);
 
     // Drain the edits banked since this file's last beat, so each beat
     // carries the work done in its own window rather than a running total.
     const edits = this.edits.drain(entity);
+    // Its cursor and length are a cell's, not the file's.
+    const cell = target.uri.scheme === NOTEBOOK_CELL;
+    const cursor =
+      target.languageId && !cell
+        ? vscode.window.activeTextEditor?.selection.active
+        : undefined;
 
     const beat: BufferedBeat = {
       // From the folder, with "/" between folders on every system: the
       // same file then reads the same from Windows, macOS and the Claude
       // Code plugin.
-      entity: (
-        path.relative(folder.uri.fsPath, entity) || path.basename(entity)
-      )
-        .split(path.sep)
-        .join("/"),
+      entity: target.noFile
+        ? editorId()
+        : (path.relative(folder.uri.fsPath, entity) || path.basename(entity))
+            .split(path.sep)
+            .join("/"),
+      type: target.noFile ? "app" : undefined,
       time: now / 1000,
-      docUri: doc.uri,
-      language: doc.languageId || undefined,
-      category: opts.category ?? "coding",
+      docUri: uri,
+      language: target.languageId || undefined,
+      category,
       is_write: isWrite,
-      lineno: (vscode.window.activeTextEditor?.selection.active.line ?? 0) + 1,
-      cursorpos: vscode.window.activeTextEditor?.selection.active.character,
-      lines: doc.lineCount,
+      lineno: cursor && cursor.line + 1,
+      cursorpos: cursor?.character,
+      lines: cell ? undefined : target.lineCount,
       ai_tool: detectAITool(edits) ?? undefined,
       lines_added: edits.linesAdded,
       lines_deleted: edits.linesDeleted,
@@ -402,6 +450,7 @@ export class Tracker implements vscode.Disposable {
         if (!ctx.remote && !project) return null;
         return {
           entity: b.entity,
+          type: b.type,
           time: b.time,
           project_git_remote: ctx.remote ?? undefined,
           project: project ?? undefined,
@@ -458,6 +507,12 @@ export class Tracker implements vscode.Disposable {
       }
     }
   }
+}
+
+/** The file on disk behind a document, a notebook or one of its cells. */
+function fileOf(uri: vscode.Uri): vscode.Uri | null {
+  if (uri.scheme === "file") return uri;
+  return uri.scheme === NOTEBOOK_CELL ? vscode.Uri.file(uri.fsPath) : null;
 }
 
 function getPackageVersion(): string {

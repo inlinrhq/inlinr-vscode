@@ -192,7 +192,8 @@ inlinr heartbeat \
   (--project-git-remote <url> | --project <folder name>) \
   [--branch <name>] \
   [--language <id>] \
-  [--category coding|debugging|building|code-reviewing|writing-tests] \
+  [--type app] \
+  [--category coding|debugging|building] \
   [--write] \
   [--lineno <n>] [--cursorpos <n>] [--lines-in-file <n>] \
   [--ai-tool copilot|cursor|claude-code|codeium|windsurf|aider] \
@@ -201,6 +202,8 @@ inlinr heartbeat \
   [--plugin vscode-inlinr/0.1.0] \
   [--extra-heartbeats]    # flag → reads JSON array of Beat from stdin
 ```
+
+`--type app` goes with no file open: the entity is then the editor's id.
 
 ### AI tool enum
 

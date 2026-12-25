@@ -64,7 +64,8 @@ Projects are keyed by their git `origin` remote. A folder with no git remote is 
 
 Only these fields are sent to the server, per heartbeat:
 
-- File path (relative to the workspace root)
+- File path (relative to the workspace root), or the editor's name with no file open
+- Kind of work: coding, debugging or building
 - Language ID (from VS Code)
 - Branch name
 - Editor + plugin version

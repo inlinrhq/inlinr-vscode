@@ -67,10 +67,12 @@ Only these fields are sent to the server, per heartbeat:
 - File path (relative to the workspace root), or the editor's name with no file open
 - Kind of work: coding, debugging or building
 - Language ID (from VS Code)
+- The git remote's address, or the folder's name when it has none
 - Branch name
 - Editor + plugin version
 - Which AI extension is active (if any)
 - Total lines in the file, cursor position
+- Lines added and removed since the last heartbeat, and how many of them an AI wrote
 - Timestamp
 
 When the extension cannot download or start its CLI, or when its CLI stops

@@ -24,6 +24,7 @@ const h = vi.hoisted(() => {
         joinPath: (u: { fsPath: string }, name: string) =>
           file(`${u.fsPath}/${name}`),
       },
+      TaskGroup: { Build: { id: "build" }, Test: { id: "test" } },
       StatusBarAlignment: { Left: 1 },
       TextDocumentChangeReason: { Undo: 1, Redo: 2 },
       MarkdownString: class {},
@@ -39,6 +40,7 @@ const h = vi.hoisted(() => {
           "onDidChangeWindowState",
           "onDidOpenTerminal",
           "onDidChangeActiveTerminal",
+          "onDidChangeNotebookEditorSelection",
         ),
         tabGroups: events("onDidChangeTabs"),
         createStatusBarItem: () => ({ show() {}, hide() {}, dispose() {} }),
@@ -117,6 +119,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const move = (name: string) =>
+  fire("onDidChangeTextEditorSelection", {
+    textEditor: { document: file(name) },
+  });
+const type = (document: ReturnType<typeof doc>) =>
+  fire("onDidChangeTextDocument", {
+    document,
+    contentChanges: [
+      {
+        text: "a\n",
+        rangeLength: 0,
+        range: { start: { line: 0 }, end: { line: 0 } },
+      },
+    ],
+  });
+
 const beats = async () => {
   await tracker.flushNow();
   return h.sent.map((b) => [b.entity, b.category]);
@@ -140,10 +158,9 @@ describe("what counts as debugging and building", () => {
     fire("onDidStartDebugSession", { id: "2" });
     fire("onDidTerminateDebugSession", { id: "1" });
     vi.advanceTimersByTime(130_000);
-    fire("onDidChangeTextEditorSelection", {
-      textEditor: { document: file("src/a.ts") },
-    });
+    move("src/a.ts");
     fire("onDidTerminateDebugSession", { id: "2" });
+    move("src/a.ts");
     expect(await beats()).toEqual([
       ["src/a.ts", "debugging"],
       ["src/a.ts", "debugging"],
@@ -151,18 +168,32 @@ describe("what counts as debugging and building", () => {
     ]);
   });
 
-  it("is building while a build runs, not after", async () => {
+  it("is building while a build runs, and coding again right after", async () => {
+    open(file("src/a.ts"));
+    fire("onDidSaveTextDocument", file("src/a.ts"));
+    const build = task();
+    vi.advanceTimersByTime(1_000);
+    fire("onDidStartTask", build);
+    vi.advanceTimersByTime(3_000);
+    fire("onDidEndTask", build);
+    vi.advanceTimersByTime(1_000);
+    move("src/a.ts");
+    move("src/a.ts");
+    await beats();
+    expect(h.sent.map((b) => [b.category, Number(b.time) % 100])).toEqual([
+      ["coding", 0],
+      ["building", 1],
+      ["coding", 5],
+    ]);
+  });
+
+  it("sends nothing when a build ends by itself", async () => {
     open(file("src/a.ts"));
     const build = task();
     fire("onDidStartTask", build);
-    vi.advanceTimersByTime(130_000);
-    fire("onDidSaveTextDocument", file("src/a.ts"));
+    vi.advanceTimersByTime(8 * 60_000);
     fire("onDidEndTask", build);
-    expect(await beats()).toEqual([
-      ["src/a.ts", "building"],
-      ["src/a.ts", "building"],
-      ["src/a.ts", "coding"],
-    ]);
+    expect(await beats()).toEqual([["src/a.ts", "building"]]);
   });
 
   it("does not call a day of coding building for a watcher left on", async () => {
@@ -170,10 +201,28 @@ describe("what counts as debugging and building", () => {
     fire("onDidStartTask", task({ isBackground: true }));
     fire("onDidStartTask", task({ group: undefined }));
     fire("onDidSaveTextDocument", file("src/a.ts"));
+    // As VS Code gives `npm: watch`: the Build group, not in the background.
+    fire("onDidStartTask", task());
+    vi.advanceTimersByTime(11 * 60_000);
+    move("src/a.ts");
     expect(await beats()).toEqual([
       ["src/a.ts", "building"],
       ["src/a.ts", "coding"],
+      ["src/a.ts", "building"],
+      ["src/a.ts", "coding"],
     ]);
+  });
+
+  it("leaves the lines to a beat every CLI takes", async () => {
+    const a = file("src/a.ts");
+    open(a);
+    fire("onDidSaveTextDocument", a);
+    type(a);
+    fire("onDidStartDebugSession", { id: "1" });
+    vi.advanceTimersByTime(130_000);
+    move("src/a.ts");
+    await beats();
+    expect(h.sent.map((b) => b.lines_added)).toEqual([0, 0, 1]);
   });
 });
 
@@ -186,16 +235,7 @@ describe("notebooks", () => {
 
   it("counts typing in a cell as the notebook's, with its lines", async () => {
     open(cell);
-    fire("onDidChangeTextDocument", {
-      document: cell,
-      contentChanges: [
-        {
-          text: "a\n",
-          rangeLength: 0,
-          range: { start: { line: 0 }, end: { line: 0 } },
-        },
-      ],
-    });
+    type(cell);
     await beats();
     expect(h.sent).toMatchObject([
       { entity: "nb/a.ipynb", language: "python", lines_added: 1 },
@@ -205,24 +245,27 @@ describe("notebooks", () => {
     expect(h.sent[0]?.lineno).toBeUndefined();
   });
 
-  it("counts a save and a run, never output arriving by itself", async () => {
+  it("counts moving between cells and a save after it", async () => {
     const notebook = { uri };
-    fire("onDidChangeNotebookDocument", {
-      notebook,
-      contentChanges: [],
-      cellChanges: [{ outputs: [{}] }],
-    });
-    expect(await beats()).toEqual([]);
-    fire("onDidChangeNotebookDocument", {
-      notebook,
-      contentChanges: [],
-      cellChanges: [{ executionSummary: {} }],
+    fire("onDidChangeNotebookEditorSelection", {
+      notebookEditor: { notebook },
     });
     fire("onDidSaveNotebookDocument", notebook);
     expect(await beats()).toEqual([
       ["nb/a.ipynb", "coding"],
       ["nb/a.ipynb", "coding"],
     ]);
+  });
+
+  it("counts nothing of a run left alone, nor its auto-saves", async () => {
+    const notebook = { uri };
+    fire("onDidChangeNotebookDocument", {
+      notebook,
+      contentChanges: [],
+      cellChanges: [{ executionSummary: {}, metadata: {}, outputs: [{}] }],
+    });
+    fire("onDidSaveNotebookDocument", notebook);
+    expect(await beats()).toEqual([]);
   });
 });
 
@@ -238,6 +281,21 @@ describe("with no file open", () => {
       type: "app",
       project_git_remote: "git@x:a/b.git",
     });
+  });
+
+  it("ignores a tab whose title changes by itself", async () => {
+    fire("onDidChangeTabs", { opened: [], closed: [], changed: [{}] });
+    expect(await beats()).toEqual([]);
+    fire("onDidChangeTabs", { opened: [{}], closed: [], changed: [] });
+    expect(await beats()).toEqual([["vscode", "coding"]]);
+  });
+
+  it("gives an untitled notebook's activity to the folder", async () => {
+    h.vscode.window.activeNotebookEditor = {
+      notebook: { uri: { scheme: "untitled", fsPath: "Untitled-1.ipynb" } },
+    };
+    fire("onDidOpenTerminal");
+    expect(await beats()).toEqual([["vscode", "coding"]]);
   });
 
   it("still ignores a file outside the workspace", async () => {

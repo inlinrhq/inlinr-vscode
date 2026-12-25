@@ -55,7 +55,7 @@ src/
 
 ## Key constants
 
-- `HEARTBEAT_THROTTLE_MS = 120_000` — same file → at most 1 beat / 2 min (matches CLI `heartbeat_rate_limit_seconds`).
+- `HEARTBEAT_THROTTLE_MS = 120_000` — same file → at most 1 beat / 2 min, unless the category changed (matches CLI `heartbeat_rate_limit_seconds`).
 - `SEND_BUFFER_MS = 30_000` — flush buffered beats to CLI every 30 s.
 - These match WakaTime's defaults; change only with a matching server-side test.
 

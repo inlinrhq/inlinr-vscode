@@ -187,6 +187,23 @@ describe("what counts as debugging and building", () => {
     ]);
   });
 
+  it("is coding again after a build when another file comes next", async () => {
+    open(file("src/a.ts"));
+    move("src/a.ts");
+    open(file("src/b.ts"));
+    const build = task();
+    fire("onDidStartTask", build);
+    vi.advanceTimersByTime(3_000);
+    fire("onDidEndTask", build);
+    move("src/a.ts");
+    move("src/a.ts");
+    expect(await beats()).toEqual([
+      ["src/a.ts", "coding"],
+      ["src/b.ts", "building"],
+      ["src/a.ts", "coding"],
+    ]);
+  });
+
   it("sends nothing when a build ends by itself", async () => {
     open(file("src/a.ts"));
     const build = task();
@@ -294,6 +311,7 @@ describe("with no file open", () => {
     h.vscode.window.activeNotebookEditor = {
       notebook: { uri: { scheme: "untitled", fsPath: "Untitled-1.ipynb" } },
     };
+    open(doc({ scheme: "vscode-notebook-cell", fsPath: "/Untitled-1.ipynb" }));
     fire("onDidOpenTerminal");
     expect(await beats()).toEqual([["vscode", "coding"]]);
   });

@@ -82,7 +82,8 @@ const CLIPBOARD_REFRESH_MS = 2_000;
 const MAX_BUFFERED = 2_000;
 
 export class Tracker implements vscode.Disposable {
-  private lastBeat = new Map<string, { at: number; category: Category }>();
+  private lastBeatAt = new Map<string, number>(); // file → ms
+  private lastCategory: Category = "coding"; // of the last beat, any file
   private debugging = new Set<string>(); // ids of the sessions running
   private building = new Map<vscode.TaskExecution, number>(); // → start, ms
   private touchedNotebooks = new Set<string>(); // edited since their last save
@@ -344,8 +345,11 @@ export class Tracker implements vscode.Disposable {
    */
   private onActivityOnActive(opts: ActivityOpts = {}) {
     const doc = vscode.window.activeTextEditor?.document;
-    if (doc && fileOf(doc.uri)) return this.onActivity(doc, opts);
     const notebook = vscode.window.activeNotebookEditor?.notebook;
+    // A cell's address does not say that its notebook was never saved.
+    const unsaved =
+      doc?.uri.scheme === NOTEBOOK_CELL && notebook && !fileOf(notebook.uri);
+    if (doc && fileOf(doc.uri) && !unsaved) return this.onActivity(doc, opts);
     if (notebook && fileOf(notebook.uri))
       return this.onActivity({ uri: notebook.uri }, opts);
     // The old side of a diff is no file, but says which folder is worked on.
@@ -388,10 +392,11 @@ export class Tracker implements vscode.Disposable {
           ? "building"
           : (opts.category ?? "coding");
     const entity = uri.fsPath;
-    const last = this.lastBeat.get(entity);
-    const early = !isWrite && !!last && now - last.at < HEARTBEAT_THROTTLE_MS;
-    if (early && last.category === category) return;
-    this.lastBeat.set(entity, { at: now, category });
+    const last = this.lastBeatAt.get(entity) ?? 0;
+    const early = !isWrite && now - last < HEARTBEAT_THROTTLE_MS;
+    if (early && this.lastCategory === category) return;
+    this.lastBeatAt.set(entity, now);
+    this.lastCategory = category;
 
     // Drain the edits banked since this file's last beat, so each beat
     // carries the work done in its own window rather than a running total. An

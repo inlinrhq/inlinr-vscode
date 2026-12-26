@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Time kept when a project cannot be read.** If looking up a file's
+  repository failed, everything recorded in the last 30 seconds was lost.
+  It is now kept and sent at the next try, and the other files' time goes
+  out at once.
+
 ## 0.6.4
 
 ### Fixed

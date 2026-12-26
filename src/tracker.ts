@@ -9,7 +9,11 @@ import { CliExitError, spawnCli } from "./cli";
 import { EditAccumulator } from "./edit-attribution";
 import { editorId, editorVersion } from "./editor";
 import { folderProjectName } from "./folder-project";
-import { resolveGitContext, watchWorkspaceChanges } from "./git";
+import {
+  type GitContext,
+  resolveGitContext,
+  watchWorkspaceChanges,
+} from "./git";
 import { readPausedUntil } from "./pause";
 import type { Reporter } from "./report";
 import {
@@ -311,14 +315,18 @@ export class Tracker implements vscode.Disposable {
   }
 
   /**
-   * A flush that threw before the CLI ran (resolving a project, building
-   * the beats): the extension's own code, which only the output channel
-   * used to see, while beats waited in memory. The CLI's failures are
-   * handled inside the flush.
+   * A failure before the CLI ran (finding a beat's project): the
+   * extension's own code, which only the output channel used to see. The
+   * CLI's failures are handled inside the flush.
    */
   private flushFailed(err: unknown) {
     this.out.appendLine(`[tracker] ${err}`);
     this.report("flush", err);
+  }
+
+  /** Beats not sent, back in the buffer for the next flush. */
+  private keep(beats: BufferedBeat[]) {
+    this.buffer = [...beats, ...this.buffer].slice(-MAX_BUFFERED);
   }
 
   /** Throttled clipboard snapshot — see CLIPBOARD_REFRESH_MS. */
@@ -484,14 +492,26 @@ export class Tracker implements vscode.Disposable {
       }
       return names.get(fsPath) ?? null;
     };
+    // A beat whose project could not be looked up waits for the next flush,
+    // and never holds back the others: a throw here lost the whole batch.
+    const unresolved: BufferedBeat[] = [];
+    let failure: unknown;
     const resolved = await Promise.all(
       pending.map(async (b) => {
-        const ctx = await resolveGitContext(b.docUri);
-        const folder = vscode.workspace.getWorkspaceFolder(b.docUri);
-        const project =
-          !ctx.remote && byName && folder
-            ? folderName(folder.uri.fsPath)
-            : null;
+        let ctx: GitContext;
+        let project: string | null;
+        try {
+          ctx = await resolveGitContext(b.docUri);
+          const folder = vscode.workspace.getWorkspaceFolder(b.docUri);
+          project =
+            !ctx.remote && byName && folder
+              ? folderName(folder.uri.fsPath)
+              : null;
+        } catch (err) {
+          unresolved.push(b);
+          failure = err;
+          return null;
+        }
         if (!ctx.remote && !project) return null;
         return {
           entity: b.entity,
@@ -518,11 +538,18 @@ export class Tracker implements vscode.Disposable {
       }),
     );
 
+    if (unresolved.length > 0) {
+      this.keep(unresolved);
+      this.flushFailed(failure);
+    }
+
     const sendable = resolved.filter(
       (b): b is NonNullable<typeof b> => b !== null,
     );
     if (sendable.length === 0) {
-      this.out.appendLine("[tracker] skip: no project on any buffered beat");
+      if (unresolved.length === 0) {
+        this.out.appendLine("[tracker] skip: no project on any buffered beat");
+      }
       return;
     }
 
@@ -542,7 +569,7 @@ export class Tracker implements vscode.Disposable {
       // sent twice only once, so a CLI that had queued them before failing
       // costs nothing.
       const kept = pending.filter((_, i) => resolved[i] !== null);
-      this.buffer = [...kept, ...this.buffer].slice(-MAX_BUFFERED);
+      this.keep(kept);
       this.out.appendLine(
         `[tracker] cli failed, ${kept.length} beats kept for the next try: ${err}`,
       );

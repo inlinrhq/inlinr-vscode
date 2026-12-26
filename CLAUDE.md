@@ -42,6 +42,7 @@ src/
   ai-detect.ts      # names the assistant, only when an AI edit was observed
   edit-attribution.ts # human vs AI classification + per-file line counters
   git-fs.ts         # reads .git directly (worktree fallback), no vscode import
+  remote.ts         # a git remote without the user or token written in it (same rule as inlinr-web, the CLI and the Claude Code plugin)
   folder-project.ts # a folder with no git remote: its name as the project
   temporary.ts      # a folder with no remote in a temp, scratchpad or worktree folder: one `scratch` project (same rule as inlinr-claude-code)
   dependencies.ts   # CLI download + SHA256 verify

@@ -15,6 +15,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { type GitContext, readGitContext } from "./git-fs";
+import { withoutCredentials } from "./remote";
 
 // Minimal type shim for the vscode.git API (version 1). The full surface lives
 // in microsoft/vscode/extensions/git/src/api/git.d.ts — we only need a slice.
@@ -169,7 +170,11 @@ export async function resolveGitContext(
   return rememberAndReturn(key, fallback);
 }
 
-function rememberAndReturn(key: string, value: GitContext): GitContext {
+function rememberAndReturn(key: string, found: GitContext): GitContext {
+  const value = {
+    ...found,
+    remote: found.remote && withoutCredentials(found.remote),
+  };
   const now = Date.now();
   // One entry per folder edited: drop the expired ones as new ones come.
   for (const [k, entry] of cache) {

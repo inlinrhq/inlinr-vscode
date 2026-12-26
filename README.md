@@ -67,7 +67,7 @@ Only these fields are sent to the server, per heartbeat:
 - File path (relative to the workspace root), or the editor's name with no file open
 - Kind of work: coding, debugging or building
 - Language ID (from VS Code)
-- The git remote's address, or the folder's name when it has none
+- The git remote's address, without a user or token written in it, or the folder's name when it has none
 - Branch name
 - Editor + plugin version
 - Which AI extension is active (if any)

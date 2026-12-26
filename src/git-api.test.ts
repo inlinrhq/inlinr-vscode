@@ -118,6 +118,34 @@ describe("getGitAPI", () => {
 });
 
 describe("resolveGitContext", () => {
+  it("leaves out the token of a remote the git extension gives", async () => {
+    const repo = {
+      state: {
+        remotes: [
+          {
+            name: "origin",
+            fetchUrl: "https://me:s3cret@github.com/acme/app.git",
+          },
+        ],
+        HEAD: { name: "main" },
+      },
+    };
+    vscodeMock.extensions.getExtension.mockReturnValue(
+      gitExtension({
+        enabled: true,
+        getAPI: () => ({ state: "initialized", getRepository: () => repo }),
+      }),
+    );
+    vscodeMock.workspace.getWorkspaceFolder.mockReturnValue({
+      uri: { fsPath: "/w", toString: () => "/w" },
+    });
+    const doc = { fsPath: "/w/token/a.ts" } as never;
+    expect(await resolveGitContext(doc)).toEqual({
+      remote: "https://github.com/acme/app.git",
+      branch: "main",
+    });
+  });
+
   it("gives a repository with no remote the one around it", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "inlinr-nested-"));
     try {

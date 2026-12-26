@@ -7,6 +7,8 @@ import type { OutputChannel } from "vscode";
 
 export type Beat = {
   entity: string;
+  /** `app` when the beat is about no file; the server reads none as `file`. */
+  type?: "app";
   time: number;
   /** One of the two: the remote, or the folder's name when it has none. */
   project_git_remote?: string;
@@ -76,6 +78,7 @@ export function spawnCli(
 
 function buildArgs(b: Beat): string[] {
   const a: string[] = ["--entity", b.entity, "--time", String(b.time)];
+  if (b.type) a.push("--type", b.type);
   if (b.project_git_remote)
     a.push("--project-git-remote", b.project_git_remote);
   else if (b.project) a.push("--project", b.project);

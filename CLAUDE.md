@@ -55,7 +55,7 @@ src/
 
 ## Key constants
 
-- `HEARTBEAT_THROTTLE_MS = 120_000` — same file → at most 1 beat / 2 min (matches CLI `heartbeat_rate_limit_seconds`).
+- `HEARTBEAT_THROTTLE_MS = 120_000` — same file → at most 1 beat / 2 min, unless the category changed since the last beat of any file (matches CLI `heartbeat_rate_limit_seconds`).
 - `SEND_BUFFER_MS = 30_000` — flush buffered beats to CLI every 30 s.
 - These match WakaTime's defaults; change only with a matching server-side test.
 
@@ -192,7 +192,8 @@ inlinr heartbeat \
   (--project-git-remote <url> | --project <folder name>) \
   [--branch <name>] \
   [--language <id>] \
-  [--category coding|debugging|building|code-reviewing|writing-tests] \
+  [--type app] \
+  [--category coding|debugging|building] \
   [--write] \
   [--lineno <n>] [--cursorpos <n>] [--lines-in-file <n>] \
   [--ai-tool copilot|cursor|claude-code|codeium|windsurf|aider] \
@@ -201,6 +202,8 @@ inlinr heartbeat \
   [--plugin vscode-inlinr/0.1.0] \
   [--extra-heartbeats]    # flag → reads JSON array of Beat from stdin
 ```
+
+`--type app` goes with no file open: the entity is then the editor's id.
 
 ### AI tool enum
 

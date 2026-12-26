@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.4
+
+### Fixed
+
+- **Debugging and builds.** A debug session or a build started less than two
+  minutes after an edit was never sent. Time is now debugging while a
+  session runs, and building while a build or test task runs, for ten
+  minutes at most: a watcher left on does not turn the day into building.
+- **Jupyter notebooks.** Typing in a notebook, moving between cells and saving
+  were not tracked at all. They count as the notebook's file. A run left
+  alone does not count.
+- **No file open.** Using the terminal, debugging or running a task with
+  every file closed now counts for the workspace's folder (the first,
+  when there are several).
+
 ## 0.6.3
 
 ### Added

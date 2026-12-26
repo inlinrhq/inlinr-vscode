@@ -62,9 +62,8 @@ commentaires, README, CHANGELOG et textes de l'extension en anglais.
    `bunx tsc --noEmit`, `bun run test`, `bun run build`,
    `bunx @biomejs/biome@2.5.6 ci .`.
 4. Deux relectures indépendantes (plus bas), chaque remarque corrigée ou
-   répondue dans le corps. Une seule suffit pour une PR de moins de 200 lignes
-   changées qui ne touche ni à la sécurité ni à ce qui quitte la machine, et
-   pour une PR de docs seules.
+   répondue dans le corps, quelle que soit la taille de la PR ; ce qui n'en
+   demande aucune est dans `socle:rules` (relecture).
 5. Merge en squash quand la CI est verte, sans conflit ni remarque ouverte,
    sous une seule forme : en titre, celui de la PR suivi de son numéro
    (`type(scope): summary (THI-NN) (#N)`) ; en message, son Summary en
@@ -96,13 +95,13 @@ Ce sont des réglages de Thibault : une session ne les change pas elle-même.
 
 Les relecteurs sont les agents de `.claude/agents/` : ils n'ont pas écrit le
 changement et reçoivent le numéro de PR, le ticket et le diff, **jamais le
-récit de l'auteur**. Quand un seul suffit, c'est le premier de la ligne.
+récit de l'auteur**.
 
 | La PR touche | Relecteurs |
 |---|---|
 | Suivi des événements, attribution des modifications, lancement de la CLI, lecture de git, barre d'état | code, deux fois : justesse et cas limites, puis charge (travail à chaque frappe, lancements de la CLI, taille du tampon) |
 | Workflows, téléchargement et vérification de la CLI, signalement d'erreurs, ce qui quitte la machine | code + ops |
-| Docs ou outillage seuls | code, une fois (étape 4 du cycle) : les faits et commandes, et l'effet sur les autres règles |
+| Docs ou outillage seuls | code, deux fois : les faits et commandes, puis l'effet sur les autres règles |
 
 - **Code** : justesse (vide, null, cas limites, plusieurs fenêtres ouvertes
   en même temps, un fork de VS Code) ; rien de gardé ni d'envoyé sans borne ;

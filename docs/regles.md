@@ -81,7 +81,7 @@ Corps : [.github/pull_request_template.md](../.github/pull_request_template.md).
 Verification dit ce qui a tourné, ce que ça a donné et ce que les relectures
 ont changé. Deployment dit « none », ou la release : la version de
 `package.json` et l'ordre avec les autres dépôts. Le corps s'écrit avec
-`update_diff` du connecteur Linear : `gh api` remet le pied
+`UpdatePullRequest` du connecteur Linear : `gh api` remet le pied
 d'attribution (`socle:traps`).
 
 `main` est protégée là où un merge livre : PR obligatoire, squash seul,
@@ -133,8 +133,8 @@ désactivée, test sauté).
   formate et vérifie en CI, on ne se bat pas contre lui. Une règle qui revient
   en relecture devient un contrôle, pas une phrase de plus dans le CLAUDE.md.
 - Un module par sujet dans `src/`, son test à côté.
-- Dépendances à leur dernière version stable, vérifiées une fois par mois et
-  tout de suite pour une faille. Pas de bot de mise à jour.
+- Dépendances : la règle est commune (`socle:rules`, qualité,
+  « Dependencies »).
   La passe se fait depuis inlinr-web, avec sa skill `deps`
   (`.claude/skills/deps`, section « The plugins ») : ce dépôt n'en a pas de
   copie (tranché le 02/12, Thibault peut le rouvrir).

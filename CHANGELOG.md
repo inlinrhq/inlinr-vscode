@@ -5,9 +5,8 @@
 ### Fixed
 
 - **A token written in a git remote stays on your machine.** A repository
-  cloned with `https://user:token@host/…` keeps the token in its address,
-  and the extension sent that address as it was. The user and the token are
-  now taken out first.
+  cloned with `https://user:token@host/…` keeps the token in its address. The
+  extension takes the user and the token out before it uses the address.
 
 ## 0.6.4
 

@@ -18,6 +18,8 @@ const h = vi.hoisted(() => {
   return {
     listeners,
     sent: [] as Record<string, unknown>[],
+    resolve: undefined as unknown as (uri: { fsPath: string }) => unknown,
+    reported: [] as string[],
     vscode: {
       Uri: {
         file,
@@ -29,7 +31,7 @@ const h = vi.hoisted(() => {
       TextDocumentChangeReason: { Undo: 1, Redo: 2 },
       MarkdownString: class {},
       env: { clipboard: { readText: async () => "" } },
-      extensions: { getExtension: () => undefined },
+      extensions: { getExtension: (): unknown => undefined },
       debug: events("onDidStartDebugSession", "onDidTerminateDebugSession"),
       tasks: events("onDidStartTask", "onDidEndTask"),
       window: {
@@ -73,7 +75,7 @@ vi.mock("./editor", () => ({
   editorVersion: () => "1.85.0",
 }));
 vi.mock("./git", () => ({
-  resolveGitContext: async () => ({ remote: "git@x:a/b.git", branch: "main" }),
+  resolveGitContext: async (uri: Uri) => h.resolve(uri),
   watchWorkspaceChanges: () => {},
 }));
 vi.mock("./pause", () => ({ readPausedUntil: async () => null }));
@@ -110,9 +112,13 @@ let tracker: InstanceType<typeof Tracker>;
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_800_000_000_000 });
   h.sent.length = 0;
+  h.reported.length = 0;
+  h.resolve = () => ({ remote: "git@x:a/b.git", branch: "main" });
   h.vscode.window.activeNotebookEditor = undefined;
   open(null);
-  tracker = new Tracker("inlinr", { appendLine() {} } as never, () => {});
+  tracker = new Tracker("inlinr", { appendLine() {} } as never, (context) =>
+    h.reported.push(context),
+  );
 });
 afterEach(() => {
   tracker.dispose();
@@ -323,4 +329,58 @@ describe("with no file open", () => {
     );
     expect(await beats()).toEqual([]);
   });
+});
+
+describe("when a beat's project cannot be looked up", () => {
+  it("reports it and sends the other files' beats", async () => {
+    const works = h.resolve;
+    h.resolve = (uri) => {
+      if (uri.fsPath.endsWith("a.ts")) throw new Error("no");
+      return works(uri);
+    };
+    type(file("a.ts"));
+    type(file("b.ts"));
+    expect(await beats()).toEqual([["b.ts", "coding"]]);
+    expect(h.reported).toEqual(["flush"]);
+
+    // Not kept: it could have been recorded during a pause.
+    h.resolve = works;
+    expect(await beats()).toEqual([["b.ts", "coding"]]);
+  });
+
+  // The real lookup, against each way VS Code's git fails.
+  const broken = () => {
+    throw new Error("Git model not found");
+  };
+  it.each([
+    ["is turned off", { enabled: false, getAPI: broken }, 0],
+    ["has no model", { enabled: true, getAPI: broken }, 1],
+    [
+      "fails on the file",
+      {
+        enabled: true,
+        getAPI: () => ({ state: "initialized", getRepository: broken }),
+      },
+      1,
+    ],
+  ])(
+    "still sends the beat when VS Code's git %s",
+    async (name, exports, asked) => {
+      const git = await vi.importActual<typeof import("./git")>("./git");
+      git.resetGitAPI();
+      const getAPI = vi.fn(exports.getAPI);
+      h.vscode.extensions.getExtension = () => ({
+        isActive: true,
+        exports: { ...exports, getAPI },
+      });
+      h.resolve = (uri) => git.resolveGitContext(uri as never);
+      // A folder per case: the lookup keeps each folder's answer for a minute.
+      const entity = `${name}/a.ts`;
+      type(file(entity));
+      expect(await beats()).toEqual([[entity, "coding"]]);
+      expect(h.sent[0]?.project).toBe("app");
+      expect(h.reported).toEqual([]);
+      expect(getAPI).toHaveBeenCalledTimes(asked);
+    },
+  );
 });

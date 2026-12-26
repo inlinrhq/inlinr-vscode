@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **One failed lookup no longer loses the rest.** When finding a file's
+  repository failed with an error, all the time waiting to be sent was
+  lost. The extension now reads the `.git` folder itself in that case, and
+  a file it still cannot place no longer takes the others with it.
+
 ## 0.6.5
 
 ### Fixed

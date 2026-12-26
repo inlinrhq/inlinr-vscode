@@ -9,7 +9,11 @@ import { CliExitError, spawnCli } from "./cli";
 import { EditAccumulator } from "./edit-attribution";
 import { editorId, editorVersion } from "./editor";
 import { folderProjectName } from "./folder-project";
-import { resolveGitContext, watchWorkspaceChanges } from "./git";
+import {
+  type GitContext,
+  resolveGitContext,
+  watchWorkspaceChanges,
+} from "./git";
 import { readPausedUntil } from "./pause";
 import type { Reporter } from "./report";
 import {
@@ -311,10 +315,9 @@ export class Tracker implements vscode.Disposable {
   }
 
   /**
-   * A flush that threw before the CLI ran (resolving a project, building
-   * the beats): the extension's own code, which only the output channel
-   * used to see, while beats waited in memory. The CLI's failures are
-   * handled inside the flush.
+   * A failure before the CLI ran (finding a beat's project, building the
+   * batch): the extension's own code, which only the output channel used
+   * to see. The CLI's failures are handled inside the flush.
    */
   private flushFailed(err: unknown) {
     this.out.appendLine(`[tracker] ${err}`);
@@ -486,12 +489,22 @@ export class Tracker implements vscode.Disposable {
     };
     const resolved = await Promise.all(
       pending.map(async (b) => {
-        const ctx = await resolveGitContext(b.docUri);
-        const folder = vscode.workspace.getWorkspaceFolder(b.docUri);
-        const project =
-          !ctx.remote && byName && folder
-            ? folderName(folder.uri.fsPath)
-            : null;
+        let ctx: GitContext;
+        let project: string | null;
+        try {
+          ctx = await resolveGitContext(b.docUri);
+          const folder = vscode.workspace.getWorkspaceFolder(b.docUri);
+          project =
+            !ctx.remote && byName && folder
+              ? folderName(folder.uri.fsPath)
+              : null;
+        } catch (err) {
+          // This beat alone is lost, not the batch. Not kept for later: a
+          // pause is the CLI's to apply, and a beat that waits here could
+          // be sent once the pause ends.
+          this.flushFailed(err);
+          return null;
+        }
         if (!ctx.remote && !project) return null;
         return {
           entity: b.entity,

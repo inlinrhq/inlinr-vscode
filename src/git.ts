@@ -143,15 +143,18 @@ export async function resolveGitContext(
   }
 
   const api = await getGitAPI();
-  const repo = api?.getRepository(docUri) ?? null;
-
-  if (repo) {
-    const origin =
-      repo.state.remotes.find((r) => r.name === "origin") ??
-      repo.state.remotes[0];
-    const remote = origin?.fetchUrl ?? origin?.pushUrl ?? null;
-    const branch = repo.state.HEAD?.name ?? null;
-    if (remote) return rememberAndReturn(key, { remote, branch });
+  try {
+    const repo = api?.getRepository(docUri) ?? null;
+    if (repo) {
+      const origin =
+        repo.state.remotes.find((r) => r.name === "origin") ??
+        repo.state.remotes[0];
+      const remote = origin?.fetchUrl ?? origin?.pushUrl ?? null;
+      const branch = repo.state.HEAD?.name ?? null;
+      if (remote) return rememberAndReturn(key, { remote, branch });
+    }
+  } catch {
+    // VS Code's git failed on this file: the read below does without it.
   }
 
   // Fallback: read the git directory directly. Covers worktrees the git

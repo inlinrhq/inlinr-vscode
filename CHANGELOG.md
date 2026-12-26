@@ -9,6 +9,14 @@
   lost. The extension now reads the `.git` folder itself in that case, and
   a file it still cannot place no longer takes the others with it.
 
+## 0.6.5
+
+### Fixed
+
+- **A token written in a git remote stays on your machine.** A repository
+  cloned with `https://user:token@host/…` keeps the token in its address. The
+  extension takes the user and the token out before it uses the address.
+
 ## 0.6.4
 
 ### Fixed

@@ -4,10 +4,10 @@
 
 ### Fixed
 
-- **Time kept when a project cannot be read.** If looking up a file's
-  repository failed, everything recorded in the last 30 seconds was lost.
-  It is now kept and sent at the next try, and the other files' time goes
-  out at once.
+- **One failed lookup no longer loses the rest.** When finding a file's
+  repository failed with an error, all the time waiting to be sent was
+  lost. The extension now reads the `.git` folder itself in that case, and
+  a file it still cannot place no longer takes the others with it.
 
 ## 0.6.4
 

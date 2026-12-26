@@ -315,18 +315,13 @@ export class Tracker implements vscode.Disposable {
   }
 
   /**
-   * A failure before the CLI ran (finding a beat's project): the
-   * extension's own code, which only the output channel used to see. The
-   * CLI's failures are handled inside the flush.
+   * A failure before the CLI ran (finding a beat's project, building the
+   * batch): the extension's own code, which only the output channel used
+   * to see. The CLI's failures are handled inside the flush.
    */
   private flushFailed(err: unknown) {
     this.out.appendLine(`[tracker] ${err}`);
     this.report("flush", err);
-  }
-
-  /** Beats not sent, back in the buffer for the next flush. */
-  private keep(beats: BufferedBeat[]) {
-    this.buffer = [...beats, ...this.buffer].slice(-MAX_BUFFERED);
   }
 
   /** Throttled clipboard snapshot — see CLIPBOARD_REFRESH_MS. */
@@ -492,10 +487,6 @@ export class Tracker implements vscode.Disposable {
       }
       return names.get(fsPath) ?? null;
     };
-    // A beat whose project could not be looked up waits for the next flush,
-    // and never holds back the others: a throw here lost the whole batch.
-    const unresolved: BufferedBeat[] = [];
-    let failure: unknown;
     const resolved = await Promise.all(
       pending.map(async (b) => {
         let ctx: GitContext;
@@ -508,8 +499,10 @@ export class Tracker implements vscode.Disposable {
               ? folderName(folder.uri.fsPath)
               : null;
         } catch (err) {
-          unresolved.push(b);
-          failure = err;
+          // This beat alone is lost, not the batch. Not kept for later: a
+          // pause is the CLI's to apply, and a beat that waits here could
+          // be sent once the pause ends.
+          this.flushFailed(err);
           return null;
         }
         if (!ctx.remote && !project) return null;
@@ -538,18 +531,11 @@ export class Tracker implements vscode.Disposable {
       }),
     );
 
-    if (unresolved.length > 0) {
-      this.keep(unresolved);
-      this.flushFailed(failure);
-    }
-
     const sendable = resolved.filter(
       (b): b is NonNullable<typeof b> => b !== null,
     );
     if (sendable.length === 0) {
-      if (unresolved.length === 0) {
-        this.out.appendLine("[tracker] skip: no project on any buffered beat");
-      }
+      this.out.appendLine("[tracker] skip: no project on any buffered beat");
       return;
     }
 
@@ -569,7 +555,7 @@ export class Tracker implements vscode.Disposable {
       // sent twice only once, so a CLI that had queued them before failing
       // costs nothing.
       const kept = pending.filter((_, i) => resolved[i] !== null);
-      this.keep(kept);
+      this.buffer = [...kept, ...this.buffer].slice(-MAX_BUFFERED);
       this.out.appendLine(
         `[tracker] cli failed, ${kept.length} beats kept for the next try: ${err}`,
       );

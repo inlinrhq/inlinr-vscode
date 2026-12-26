@@ -332,20 +332,7 @@ describe("with no file open", () => {
 });
 
 describe("when a beat's project cannot be looked up", () => {
-  it("keeps the beat, reports it, and sends it at the next flush", async () => {
-    const works = h.resolve;
-    h.resolve = () => {
-      throw new Error("Git model not found");
-    };
-    type(file("a.ts"));
-    expect(await beats()).toEqual([]);
-    expect(h.reported).toEqual(["flush"]);
-
-    h.resolve = works;
-    expect(await beats()).toEqual([["a.ts", "coding"]]);
-  });
-
-  it("sends the other files' beats all the same", async () => {
+  it("reports it and sends the other files' beats", async () => {
     const works = h.resolve;
     h.resolve = (uri) => {
       if (uri.fsPath.endsWith("a.ts")) throw new Error("no");
@@ -354,33 +341,46 @@ describe("when a beat's project cannot be looked up", () => {
     type(file("a.ts"));
     type(file("b.ts"));
     expect(await beats()).toEqual([["b.ts", "coding"]]);
+    expect(h.reported).toEqual(["flush"]);
 
+    // Not kept: it could have been recorded during a pause.
     h.resolve = works;
-    expect(await beats()).toEqual([
-      ["b.ts", "coding"],
-      ["a.ts", "coding"],
-    ]);
+    expect(await beats()).toEqual([["b.ts", "coding"]]);
   });
 
+  // The real lookup, against each way VS Code's git fails.
+  const broken = () => {
+    throw new Error("Git model not found");
+  };
   it.each([
-    ["is turned off", false],
-    ["throws", true],
-  ])("still sends the beat when VS Code's git %s", async (_, enabled) => {
-    const git = await vi.importActual<typeof import("./git")>("./git");
-    git.resetGitAPI();
-    h.vscode.extensions.getExtension = () => ({
-      isActive: true,
-      exports: {
-        enabled,
-        getAPI: () => {
-          throw new Error("Git model not found");
-        },
+    ["is turned off", { enabled: false, getAPI: broken }, 0],
+    ["has no model", { enabled: true, getAPI: broken }, 1],
+    [
+      "fails on the file",
+      {
+        enabled: true,
+        getAPI: () => ({ state: "initialized", getRepository: broken }),
       },
-    });
-    h.resolve = (uri) => git.resolveGitContext(uri as never);
-    type(file("a.ts"));
-    expect(await beats()).toEqual([["a.ts", "coding"]]);
-    expect(h.sent[0]?.project).toBe("app");
-    expect(h.reported).toEqual([]);
-  });
+      1,
+    ],
+  ])(
+    "still sends the beat when VS Code's git %s",
+    async (name, exports, asked) => {
+      const git = await vi.importActual<typeof import("./git")>("./git");
+      git.resetGitAPI();
+      const getAPI = vi.fn(exports.getAPI);
+      h.vscode.extensions.getExtension = () => ({
+        isActive: true,
+        exports: { ...exports, getAPI },
+      });
+      h.resolve = (uri) => git.resolveGitContext(uri as never);
+      // A folder per case: the lookup keeps each folder's answer for a minute.
+      const entity = `${name}/a.ts`;
+      type(file(entity));
+      expect(await beats()).toEqual([[entity, "coding"]]);
+      expect(h.sent[0]?.project).toBe("app");
+      expect(h.reported).toEqual([]);
+      expect(getAPI).toHaveBeenCalledTimes(asked);
+    },
+  );
 });

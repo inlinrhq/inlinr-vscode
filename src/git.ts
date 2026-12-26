@@ -142,7 +142,12 @@ export async function resolveGitContext(
   }
 
   const api = await getGitAPI();
-  const repo = api?.getRepository(docUri) ?? null;
+  let repo: Repository | null = null;
+  try {
+    repo = api?.getRepository(docUri) ?? null;
+  } catch {
+    // VS Code's git failed on this file: the read below does without it.
+  }
 
   if (repo) {
     const origin =

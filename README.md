@@ -6,7 +6,7 @@
 
 - **AI tool attribution.** See exactly how much you coded with Copilot, Cursor, Claude Code, Codeium, Windsurf, or Aider — per project, per week. Not just "AI time" in aggregate.
 - **Freelance-native.** Hourly rates, client share links, invoice-ready reports are part of the core product, not an add-on.
-- **Privacy-first.** Only file paths and languages are tracked. Your source code never leaves your machine.
+- **Privacy-first.** Your source code never leaves your machine. The [Privacy](#privacy) section lists what is sent.
 - **Works everywhere.** VS Code, Cursor, Windsurf, VSCodium. JetBrains and Neovim can send their time to inlinr through their WakaTime plugin, with two lines of config.
 
 ## How it works
@@ -62,7 +62,7 @@ Projects are keyed by their git `origin` remote. A folder with no git remote is 
 
 ## Privacy
 
-Only these fields are sent to the server, per heartbeat:
+These fields are sent to the server, per heartbeat:
 
 - File path (relative to the workspace root), or the editor's name with no file open
 - Kind of work: coding, debugging or building
@@ -71,9 +71,14 @@ Only these fields are sent to the server, per heartbeat:
 - Branch name
 - Editor + plugin version
 - Which AI extension is active (if any)
-- Total lines in the file, cursor position
+- Total lines in the file, the cursor's line and position, and whether the file was saved (the server does not keep the first three)
 - Lines added and removed since the last heartbeat, and how many of them an AI wrote
 - Timestamp
+
+When you sign in, the machine's name and its operating system are sent once,
+so you can tell your devices apart. For a project whose dependencies you
+chose to follow on inlinr.com, the dependencies its `package.json` files
+declare are sent once a day at most.
 
 When the extension cannot download or start its CLI, or when its CLI stops
 in a way it cannot report itself (the exit code and the first line it
@@ -83,7 +88,7 @@ the extension version, operating system and editor. No token, no file
 content. Nothing is sent while VS Code's telemetry is off
 (`telemetry.telemetryLevel`).
 
-**What is never sent**: file contents, project names (other than what git remote exposes, or the folder's name when it has no remote), your keystrokes, your clipboard, any personal identifiers beyond the GitHub account you signed in with.
+**What is never sent**: file contents, project names (other than what git remote exposes, or the folder's name when it has no remote), your keystrokes, your clipboard, any personal identifiers beyond the account you signed in with and the machine's name.
 
 ## Forks of VS Code
 

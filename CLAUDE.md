@@ -1,10 +1,5 @@
 # inlinr-vscode
 
-> **Reprise de session** — sur le poste local, lis d'abord `../PROGRESS.md` (racine du
-> workspace, absent d'un clone seul) : il tient l'état d'avancement du chantier en cours, la
-> prochaine action, et couvre les quatre dépôts (inlinr-web, inlinr-cli, inlinr-vscode,
-> inlinr-claude-code). Mets-le à jour après chaque modification.
-
 > **Règles communes** : elles viennent avec le kit commun (plugin du compte
 > Claude de Thibault : `socle:rules`, `socle:traps`) ; ce qui est propre à ce
 > dépôt (releases, appels au réseau, clés et relecture) est dans [docs/regles.md](docs/regles.md).

@@ -6,7 +6,7 @@
 
 - **AI tool attribution.** See exactly how much you coded with Copilot, Cursor, Claude Code, Codeium, Windsurf, or Aider — per project, per week. Not just "AI time" in aggregate.
 - **Freelance-native.** Hourly rates, client share links, invoice-ready reports are part of the core product, not an add-on.
-- **Privacy-first.** Only file paths and languages are tracked. Your source code never leaves your machine.
+- **Privacy-first.** Your source code never leaves your machine. The [Privacy](#privacy) section lists what is sent.
 - **Works everywhere.** VS Code, Cursor, Windsurf, VSCodium. JetBrains and Neovim can send their time to inlinr through their WakaTime plugin, with two lines of config.
 
 ## How it works
@@ -22,7 +22,7 @@ The extension tracks your coding activity and sends lightweight heartbeats every
 
 1. Install the extension.
 2. Click **Sign in** on the notification that asks to connect inlinr, or **inlinr - sign in** in the status bar, or run **inlinr: Sign in** from the command palette (`Cmd/Ctrl+Shift+P`). The notification comes back at most once a day until the machine is connected; **Don't ask again** stops it.
-3. Your browser opens on a one-time approval page. Sign in with GitHub.
+3. Your browser opens on a one-time approval page. Sign in with GitHub or by email.
 4. You're done. The status bar updates with today's total within ~60 seconds.
 
 When a newer version is out, the status bar's tooltip says so. If it fixes
@@ -45,7 +45,7 @@ Projects are keyed by their git `origin` remote. A folder with no git remote is 
 
 | Command | What it does |
 | --- | --- |
-| `inlinr: Sign in` | Authorizes this install via the GitHub device flow. |
+| `inlinr: Sign in` | Connects this machine to your inlinr account, approved in your browser. |
 | `inlinr: Sign out` | Revokes this machine's token server-side and clears it locally. Every inlinr plugin on the machine shares it, so the Claude Code plugin is signed out too. |
 | `inlinr: Open dashboard` | Opens [inlinr.com/dashboard](https://inlinr.com/dashboard) in your browser. |
 | `inlinr: Doctor` | Prints config + server reachability for debugging. |
@@ -62,7 +62,7 @@ Projects are keyed by their git `origin` remote. A folder with no git remote is 
 
 ## Privacy
 
-Only these fields are sent to the server, per heartbeat:
+These fields are sent to the server, per heartbeat:
 
 - File path (relative to the workspace root), or the editor's name with no file open
 - Kind of work: coding, debugging or building
@@ -70,20 +70,36 @@ Only these fields are sent to the server, per heartbeat:
 - The git remote's address, without a user or token written in it, or the folder's name when it has none
 - Branch name
 - Editor + plugin version
-- Which AI extension is active (if any)
-- Total lines in the file, cursor position
+- Which AI assistant made an edit, when one was seen (never because it is installed)
+- Whether the file was saved
+- Total lines in the file, and the cursor's line and position (received, not stored)
 - Lines added and removed since the last heartbeat, and how many of them an AI wrote
 - Timestamp
 
-When the extension cannot download or start its CLI, or when its CLI stops
-in a way it cannot report itself (the exit code and the first line it
-printed), it tells inlinr once a day: the step that failed (sending time or
-signing in), the error with your home folder replaced by `~`,
-the extension version, operating system and editor. No token, no file
-content. Nothing is sent while VS Code's telemetry is off
-(`telemetry.telemetryLevel`).
+Each time you connect the machine, its name, operating system, processor type
+and editor are sent, so you can tell your devices apart. Every minute, the
+status bar asks inlinr.com for today's total, with the machine's token and the
+extension's version.
 
-**What is never sent**: file contents, project names (other than what git remote exposes, or the folder's name when it has no remote), your keystrokes, your clipboard, any personal identifiers beyond the GitHub account you signed in with.
+For a project whose dependencies you chose to follow on inlinr.com, the inlinr
+CLI can send, once a day at most or when you run `inlinr sync-deps`: the path,
+name, version, workspaces and dependencies of its `package.json` files, the
+package list and catalogs of `pnpm-workspace.yaml`, and the installed version
+of each direct dependency. Scripts and the rest of the files stay on your
+machine. `deps_sync = false` turns it off.
+
+When the extension or its CLI fails, it tells inlinr, once a day at most for
+the same error: the step that failed, the error (its stack trace can be
+included) with your home folder replaced by `~`, the version, operating system
+and editor. No token, no file content. The extension's reports stop while VS
+Code's telemetry is off (`telemetry.telemetryLevel`), the CLI's with
+`error_reports = false`. Neither stops the tracking itself: `inlinr.enabled`
+or **inlinr: Pause tracking** does.
+
+`deps_sync` and `error_reports` go under `[behavior]` in
+`~/.inlinr/config.toml`.
+
+**What is never sent**: file contents, project names (other than what the git remote exposes, the folder's name when it has none, and the `package.json` names above), your keystrokes, your clipboard, any personal identifiers beyond the account you signed in with and the machine's name.
 
 ## Forks of VS Code
 

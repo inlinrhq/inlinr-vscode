@@ -12,6 +12,7 @@ node_modules/**
 CLAUDE.md
 icon.svg
 bun.lock
+bunfig.toml
 package-lock.json
 pnpm-lock.yaml
 yarn.lock

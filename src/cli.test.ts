@@ -33,7 +33,7 @@ describe.skipIf(process.platform === "win32")("spawnCli", () => {
     ).rejects.toMatchObject({ name: CliExitError.name, exitCode: 1 });
   });
 
-  it("rejects once when the CLI is not there", async () => {
+  it("rejects when the CLI is not there", async () => {
     await expect(
       spawnCli(join(dir, "missing"), beat, extras, out),
     ).rejects.toMatchObject({ code: "ENOENT" });

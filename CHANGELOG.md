@@ -8,6 +8,9 @@
   repository failed with an error, all the time waiting to be sent was
   lost. The extension now reads the `.git` folder itself in that case, and
   a file it still cannot place no longer takes the others with it.
+- **No more stray `EPIPE` error.** When the CLI stopped before reading a
+  large batch, VS Code recorded an uncaught error. The CLI's exit code now
+  decides alone whether the batch is sent again.
 
 ## 0.6.5
 

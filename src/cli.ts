@@ -69,6 +69,10 @@ export function spawnCli(
         reject(new CliExitError(code, stderr));
       }
     });
+    // A CLI that exits before reading the batch (paused, signed out) closes
+    // the pipe: unheard, that EPIPE would be thrown in the extension host.
+    // The exit code alone says what became of the batch.
+    child.stdin.on("error", () => {});
     if (extras.length > 0) {
       child.stdin.write(JSON.stringify(extras));
     }

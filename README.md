@@ -7,7 +7,7 @@
 - **AI tool attribution.** See exactly how much you coded with Copilot, Cursor, Claude Code, Codeium, Windsurf, or Aider — per project, per week. Not just "AI time" in aggregate.
 - **Freelance-native.** Hourly rates, client share links, invoice-ready reports are part of the core product, not an add-on.
 - **Privacy-first.** Only file paths and languages are tracked. Your source code never leaves your machine.
-- **Works everywhere.** VS Code, Cursor, Windsurf, VSCodium. JetBrains and Neovim can send their time to inlinr through their WakaTime plugin, with one line of config.
+- **Works everywhere.** VS Code, Cursor, Windsurf, VSCodium. JetBrains and Neovim can send their time to inlinr through their WakaTime plugin, with two lines of config.
 
 ## How it works
 

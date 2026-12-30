@@ -91,8 +91,8 @@ anything else.
 - `editor` and `aiTool` are independent: `editor=cursor, aiTool=null` is a
   normal beat (a person typing in Cursor).
 
-The mapped value is one of the six editor assistants of the wire enum:
-`copilot` · `cursor` · `claude-code` · `codeium` · `windsurf` · `aider`.
+The mapped value is one of the five editor assistants of the wire enum:
+`copilot` · `cursor` · `claude-code` · `codeium` · `windsurf`.
 
 Token counts are **not** the extension's job: the Claude Code plugin (`inlinrhq/inlinr-claude-code`) reads them from its transcripts.
 
@@ -192,7 +192,7 @@ inlinr heartbeat \
   [--category coding|debugging|building] \
   [--write] \
   [--lineno <n>] [--cursorpos <n>] [--lines-in-file <n>] \
-  [--ai-tool copilot|cursor|claude-code|codeium|windsurf|aider] \
+  [--ai-tool copilot|cursor|claude-code|codeium|windsurf] \
   [--editor vscode|cursor|windsurf|vscode-insiders] \
   [--editor-version 1.99.3] \
   [--plugin vscode-inlinr/0.1.0] \
@@ -201,9 +201,13 @@ inlinr heartbeat \
 
 `--type app` goes with no file open: the entity is then the editor's id.
 
+`INLINR_REPO_DIRS` in the CLI's environment: a JSON object, each remote of the
+batch to a folder inside its repository. The CLI sends a followed project's
+dependencies from there (`sync-deps`); an older one ignores it.
+
 ### AI tool enum
 
 `copilot` · `cursor` · `claude-code` · `codeium` · `windsurf` · `aider` ·
 `codex` · `gemini-cli` · `opencode` (server: `src/lib/ai/tools.ts` in
-inlinr-web). This extension only sends the first six; the last three are
-terminal assistants the Claude Code plugin reads. Anything else → omit the flag.
+inlinr-web). This extension only sends the first five; `codex` and `gemini-cli`
+are terminal assistants the Claude Code plugin reads. Anything else → omit the flag.

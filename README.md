@@ -82,7 +82,8 @@ status bar asks inlinr.com for today's total, with the machine's token and the
 extension's version.
 
 For a project whose dependencies you chose to follow on inlinr.com, the inlinr
-CLI can send, once a day at most or when you run `inlinr sync-deps`: the path,
+CLI can send, once a day at most while you work on the default branch, or when
+you run `inlinr sync-deps`: the path,
 name, version, workspaces and dependencies of its `package.json` files, the
 package list and catalogs of `pnpm-workspace.yaml`, and the installed version
 of each direct dependency. Scripts and the rest of the files stay on your
@@ -109,7 +110,7 @@ Cursor, Windsurf, VSCodium users: install from [Open VSX](https://open-vsx.org/e
 
 - **Status bar still says "sign in" after signing in.** It polls every 60 s; give it a minute, or re-run **inlinr: Sign in**.
 - **Dashboard shows no time.** Check that the file is inside a workspace folder: a file opened on its own, outside any folder, is not tracked. A folder with no git remote is tracked by its name unless `inlinr.trackFoldersWithoutGit` is off.
-- **Hide file or branch names.** Add `hide_file_names = true` (files are sent as `HIDDEN.<ext>`, the language kept) or `hide_branch_names = true` under `[behavior]` in `~/.inlinr/config.toml`. The Claude Code plugin follows the same switches.
+- **Hide file or branch names.** Add `hide_file_names = true` (files are sent as `HIDDEN.<ext>`, the language kept) or `hide_branch_names = true` under `[behavior]` in `~/.inlinr/config.toml`. The Claude Code plugin follows the same switches. They do not change the `package.json` paths sent for a project whose dependencies you follow; `deps_sync = false` stops those.
 - **Anything else.** Run **inlinr: Doctor** and check the **inlinr** output channel (`View → Output → inlinr`). Enable `inlinr.debug` for verbose CLI logs.
 
 ## Links

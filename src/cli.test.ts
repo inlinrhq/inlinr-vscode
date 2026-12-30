@@ -33,6 +33,25 @@ describe.skipIf(process.platform === "win32")("spawnCli", () => {
     ).rejects.toMatchObject({ name: CliExitError.name, exitCode: 1 });
   });
 
+  it("says where the repositories are, and keeps the environment", async () => {
+    const seen: string[] = [];
+    const log = {
+      appendLine: (l: string) => seen.push(l),
+    } as unknown as OutputChannel;
+    await expect(
+      spawnCli(
+        cli('echo "$INLINR_REPO_DIRS $HOME" >&2; exit 1'),
+        beat,
+        [],
+        log,
+        { "git@x:a/b.git": "/work/été app" },
+      ),
+    ).rejects.toThrow();
+    expect(seen.join()).toContain(
+      `{"git@x:a/b.git":"/work/été app"} ${process.env.HOME}`,
+    );
+  });
+
   it("rejects when the CLI is not there", async () => {
     await expect(
       spawnCli(join(dir, "missing"), beat, extras, out),

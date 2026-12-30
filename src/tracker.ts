@@ -85,6 +85,10 @@ const CLIPBOARD_REFRESH_MS = 2_000;
 // lock): about a day of steady work. Past that the oldest go first.
 const MAX_BUFFERED = 2_000;
 
+// Repositories named to the CLI in one flush: they go in an environment
+// variable, whose size Windows limits.
+const MAX_REPO_DIRS = 20;
+
 export class Tracker implements vscode.Disposable {
   private lastBeatAt = new Map<string, number>(); // file → ms
   private lastCategory: Category = "coding"; // of the last beat, any file
@@ -531,6 +535,14 @@ export class Tracker implements vscode.Disposable {
       }),
     );
 
+    // Where each repository is, by its latest beat.
+    const dirs = new Map<string, string>();
+    pending.forEach((b, i) => {
+      const remote = resolved[i]?.project_git_remote;
+      if (remote) dirs.set(remote, path.dirname(b.docUri.fsPath));
+    });
+    const repoDirs = Object.fromEntries([...dirs].slice(0, MAX_REPO_DIRS));
+
     const sendable = resolved.filter(
       (b): b is NonNullable<typeof b> => b !== null,
     );
@@ -549,7 +561,7 @@ export class Tracker implements vscode.Disposable {
     if (!primary) return;
 
     try {
-      await spawnCli(this.cli, primary, rest, this.out);
+      await spawnCli(this.cli, primary, rest, this.out, repoDirs);
     } catch (err) {
       // Back in the buffer for the next flush: the server stores a beat
       // sent twice only once, so a CLI that had queued them before failing

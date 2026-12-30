@@ -1,10 +1,10 @@
 # inlinr for VS Code
 
-**Time tracking for developers — with AI-tool attribution.** A modern, privacy-first alternative to WakaTime, built for freelancers who bill by the hour and devs who want to know how much of their code actually came from them.
+**Time tracking for developers, with AI-tool attribution.** A modern, privacy-first alternative to WakaTime, built for freelancers who bill by the hour and devs who want to know how much of their code actually came from them.
 
 ## Why inlinr
 
-- **AI tool attribution.** See exactly how much you coded with Copilot, Cursor, Claude Code, Codeium, Windsurf, or Aider — per project, per week. Not just "AI time" in aggregate.
+- **AI tool attribution.** See exactly how much you coded with Copilot, Cursor, Claude Code, Codeium or Windsurf, per project and per week. Not just "AI time" in aggregate.
 - **Freelance-native.** Hourly rates, client share links, invoice-ready reports are part of the core product, not an add-on.
 - **Privacy-first.** Your source code never leaves your machine. The [Privacy](#privacy) section lists what is sent.
 - **Works everywhere.** VS Code, Cursor, Windsurf, VSCodium. JetBrains and Neovim can send their time to inlinr through their WakaTime plugin, with two lines of config.
@@ -82,7 +82,8 @@ status bar asks inlinr.com for today's total, with the machine's token and the
 extension's version.
 
 For a project whose dependencies you chose to follow on inlinr.com, the inlinr
-CLI can send, once a day at most or when you run `inlinr sync-deps`: the path,
+CLI can send, once a day at most while you work on the default branch, or when
+you run `inlinr sync-deps`: the path,
 name, version, workspaces and dependencies of its `package.json` files, the
 package list and catalogs of `pnpm-workspace.yaml`, and the installed version
 of each direct dependency. Scripts and the rest of the files stay on your
@@ -103,13 +104,13 @@ or **inlinr: Pause tracking** does.
 
 ## Forks of VS Code
 
-Cursor, Windsurf, VSCodium users: install from [Open VSX](https://open-vsx.org/extension/inlinr/inlinr-vscode) instead of the VS Code Marketplace. AI-tool attribution auto-detects the fork — no extra config.
+Cursor, Windsurf, VSCodium users: install from [Open VSX](https://open-vsx.org/extension/inlinr/inlinr-vscode) instead of the VS Code Marketplace. AI-tool attribution auto-detects the fork, with no extra config.
 
 ## Troubleshooting
 
 - **Status bar still says "sign in" after signing in.** It polls every 60 s; give it a minute, or re-run **inlinr: Sign in**.
 - **Dashboard shows no time.** Check that the file is inside a workspace folder: a file opened on its own, outside any folder, is not tracked. A folder with no git remote is tracked by its name unless `inlinr.trackFoldersWithoutGit` is off.
-- **Hide file or branch names.** Add `hide_file_names = true` (files are sent as `HIDDEN.<ext>`, the language kept) or `hide_branch_names = true` under `[behavior]` in `~/.inlinr/config.toml`. The Claude Code plugin follows the same switches.
+- **Hide file or branch names.** Add `hide_file_names = true` (files are sent as `HIDDEN.<ext>`, the language kept) or `hide_branch_names = true` under `[behavior]` in `~/.inlinr/config.toml`. The Claude Code plugin follows the same switches. They do not change the `package.json` paths sent for a project whose dependencies you follow; `deps_sync = false` stops those.
 - **Anything else.** Run **inlinr: Doctor** and check the **inlinr** output channel (`View → Output → inlinr`). Enable `inlinr.debug` for verbose CLI logs.
 
 ## Links
@@ -123,7 +124,7 @@ Cursor, Windsurf, VSCodium users: install from [Open VSX](https://open-vsx.org/e
 
 ## License
 
-BSD-3 — see [LICENSE](LICENSE).
+BSD-3, see [LICENSE](LICENSE).
 
 Heartbeat fields and CLI flag names follow the [WakaTime](https://github.com/wakatime/vscode-wakatime)
 plugin convention, so porting an existing WakaTime editor plugin is mostly

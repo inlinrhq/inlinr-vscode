@@ -46,11 +46,18 @@ export class CliExitError extends Error {
   }
 }
 
+/**
+ * `repoDirs`: each remote of the batch and a folder inside its repository,
+ * from which the CLI sends the dependencies of a project that is followed.
+ * Beats only carry relative paths. In a variable, which an older CLI ignores
+ * where it would refuse a flag. It stays between the two programs.
+ */
 export function spawnCli(
   cliPath: string,
   primary: Beat,
   extras: Beat[],
   out: OutputChannel,
+  repoDirs: Record<string, string> = {},
 ): Promise<void> {
   const args = buildArgs(primary);
   if (extras.length > 0) args.push("--extra-heartbeats");
@@ -58,6 +65,7 @@ export function spawnCli(
   return new Promise((resolve, reject) => {
     const child = spawn(cliPath, ["heartbeat", ...args], {
       stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, INLINR_REPO_DIRS: JSON.stringify(repoDirs) },
     });
     let stderr = "";
     child.stderr.on("data", (d) => (stderr += d.toString()));

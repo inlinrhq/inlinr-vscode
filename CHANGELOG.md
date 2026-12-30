@@ -11,6 +11,11 @@
 - **No more stray `EPIPE` error.** When the CLI stopped before reading a
   large batch, VS Code recorded an uncaught error. The CLI's exit code now
   decides alone whether the batch is sent again.
+- **Dependencies of a followed project, private ones included.** For a project
+  whose dependencies you follow on inlinr.com, working on its default branch
+  now has the CLI send them, once a day at most. The CLI never found the
+  repository before, so only `inlinr sync-deps` run by hand did. Needs a CLI
+  newer than 0.8.5, which the extension downloads by itself.
 
 ## 0.6.5
 

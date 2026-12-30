@@ -18,6 +18,7 @@ const h = vi.hoisted(() => {
   return {
     listeners,
     sent: [] as Record<string, unknown>[],
+    repoDirs: {} as Record<string, string>,
     resolve: undefined as unknown as (uri: { fsPath: string }) => unknown,
     reported: [] as string[],
     vscode: {
@@ -82,8 +83,15 @@ vi.mock("./pause", () => ({ readPausedUntil: async () => null }));
 vi.mock("./today", () => ({ fetchToday: async () => null }));
 vi.mock("./cli", () => ({
   CliExitError: class extends Error {},
-  spawnCli: async (_: string, first: never, rest: never[]) => {
+  spawnCli: async (
+    _: string,
+    first: never,
+    rest: never[],
+    _out: unknown,
+    repoDirs: Record<string, string>,
+  ) => {
     h.sent.push(first, ...rest);
+    h.repoDirs = repoDirs;
   },
 }));
 
@@ -328,6 +336,24 @@ describe("with no file open", () => {
       doc({ scheme: "file", fsPath: "/etc/hosts" }),
     );
     expect(await beats()).toEqual([]);
+  });
+});
+
+describe("where the batch's repositories are", () => {
+  it("names a folder for each one, a folder with no remote apart", async () => {
+    h.resolve = ({ fsPath }) => ({
+      remote: fsPath.includes("/plain/")
+        ? null
+        : `git@x:${fsPath.split("/")[3]}.git`,
+      branch: "main",
+    });
+    for (const name of ["api/src/a.ts", "web/b.ts", "plain/c.ts", "api/d.ts"])
+      move(name);
+    await tracker.flushNow();
+    expect(h.repoDirs).toEqual({
+      "git@x:api.git": "/work/app/api",
+      "git@x:web.git": "/work/app/web",
+    });
   });
 });
 
